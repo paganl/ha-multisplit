@@ -85,3 +85,67 @@ Dutch first, with English kept. Four layers, in this order:
   leaving them out.
 - **One planner pass per cycle.** At a schedule mark, the change and the tick
   can both plan, giving "holding off, only 0s since the last write".
+
+## Parked — a second house
+
+Radiators rather than split units, worked through on 28 Nov and parked. No
+code yet. Recorded because the reasoning cost more than the conclusions.
+
+**One codebase, one deployment per house.** A room with no shared constraint
+is a group of one: scoring with a single voter returns what that room wants,
+inertia has no rival, aging never fires. Verified by adding a radiator to this
+house's config and planning against it, with no code change.
+
+**A boiler is a group of a different kind.** A multi-split group forces a
+*mode* choice, so serving one room denies another. A boiler forces no choice —
+every calling zone is served at once. What it imposes is a **capacity floor**:
+fire into one open TRV and it short-cycles. Same plant-minimum physics as the
+overshoot that the participation controller already handles, opposite symptom.
+
+**That house's boiler is a Worcester Greenstar 30Si: on/off only.** No EMS bus
+a third party can reach, and Worcester do not use OpenTherm on any boiler;
+external control is `LS` and `LR`, a switched live. So the boiler group is
+binary rather than modulating, minimum load has to be solved mechanically as
+well as in software, and the DIYLESS OpenTherm board already owned is not
+usable there. Keep it — it is the right hardware the day that boiler is
+replaced, which is an argument for choosing an OpenTherm or EMS2 one.
+
+**TRVs: Sonoff TRVZB, not Shelly BLU TRV.** Both expose direct valve control,
+which is what matters — it leaves every decision with the planner instead of a
+thermostat in each valve. But the BLU TRV is Bluetooth and wants a gateway per
+valve, and that house already has a Zigbee mesh. Needs Zigbee2MQTT rather than
+ZHA: `valve_opening_degree` and `external_temperature_input` are Z2M converter
+features. Buy one and prove it before buying a houseful.
+
+**Instrument before buying valves.** Shelly 1 Gen4 (full size — Mini has no
+Add-on support) on the `LR`/`Ls` contact, a Shelly Plus Add-on, and DS18B20
+probes on flow and return. Run the Gen4 on Wi-Fi: in Zigbee mode a Gen4
+exposes only the switch and its BLE proxy stops. That gives flow, return, ΔT
+and burner cycles — most of what an EMS gateway would have — so the cycling is
+measured before TRVs make it worse. Same discipline as shadow mode.
+
+### What that needs from the integration
+
+- **Rooms actuated by a switch, not a `climate` entity.** The reconciler only
+  speaks `climate.*`. A boiler relay and a fan heater are switches.
+  `switch.py` today is the away switch, not an actuator.
+- **An implicit group of one.** A room must name a group that exists, so five
+  radiators need five boilerplate group entries.
+- **A capacity-floor rule for a group:** do not fire for less than this much
+  demand; once firing, stay on for a minimum run. Mostly the participation
+  controller pointed at a boiler, paired with the mechanical half — an
+  auto-bypass valve and one radiator left without a TRV.
+- **Frost protection that survives direct valve control.** Today's frost path
+  assumes the planner can call for heat. With valves held at a commanded
+  position and the boiler relay also ours, a stalled planner leaves a
+  sometimes-empty house with no heat and nothing to catch it. The TRVZB
+  reverts to its internal sensor after two hours without an external
+  temperature, but whether that releases a directly commanded valve is
+  untested and must not be assumed.
+
+### Unanswered
+
+Zigbee2MQTT or ZHA; how many radiators and what valve bodies (M30×1.5,
+Danfoss RA, Caleffi, Giacomini) are on them; how the attic Samsung heat pump
+is controlled and whether there is a local route; whether an auto-bypass valve
+is fitted.
