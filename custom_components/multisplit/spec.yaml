@@ -1,0 +1,526 @@
+# The questions as the integration ships them. Generated from
+# questionnaire.yaml -- do not edit. No installation's answers are in
+# here; each question carries the default it ships with, and whether
+# that default was measured somewhere or merely assumed.
+#
+#   python3 tools/build_config.py
+version: 1
+sections:
+- title: Outdoor temperature
+  questions:
+  - id: outdoor_sensor
+    ask: Which entity reports the outdoor temperature?
+    why: Every lockout and every participation curve is indexed against this entity,
+      so the curves are only valid while it stays the same one. A weather service
+      is usually better than the outdoor unit's own sensor, which sits in a sun-trap
+      often enough to read several degrees off.
+    type: entity
+    domain: sensor
+    target: outdoor_sensor
+- title: Solar surplus
+  questions:
+  - id: surplus_sensor
+    ask: Which binary sensor is on while the house is exporting to the grid?
+    why: 'Exporting means generating more than the house uses, which is when heat
+      is cheapest to make: once net metering ends, exported power is worth far less
+      than imported power. While it is on, rooms work towards the far end of their
+      comfort band and the building stores the heat for later. Leave empty (null)
+      for no sensor, which never banks. Only on/off is read; unavailable counts as
+      off.'
+    type: entity
+    domain: binary_sensor
+    optional: true
+    target: energy.surplus_sensor
+  - id: surplus_settle_minutes
+    ask: How long must the surplus sensor hold a state before the plan follows it?
+    why: 'A passing cloud would otherwise move every room''s target and back within
+      minutes. It applies both ways, which also damps the loop the banking itself
+      creates: heating on surplus uses the surplus, export can stop, and without a
+      settle the plan would stop banking the moment it started. Zero follows the sensor
+      immediately.'
+    type: number
+    unit: minutes
+    target: energy.settle_minutes
+    default: 10
+    measured: false
+- title: Operation
+  questions:
+  - id: apply_to_hardware
+    ask: Should the integration command the units, or only publish what it would do?
+    why: 'false is shadow mode: the plan is computed every tick and published to the
+      status sensors, but nothing is written to any unit. The existing blueprints
+      keep running the house, and every divergence between what they did and what
+      the planner would have done is either a bug here or a behaviour of the old system
+      nobody wrote down. Leave this false until those divergences have been looked
+      at; it is the cheapest safety net in the project and the only one that costs
+      nothing to keep.'
+    type: boolean
+    target: operation.apply_to_hardware
+    default: false
+    measured: true
+  - id: tick_seconds
+    ask: How often should the system re-evaluate everything?
+    why: The reconciler is idempotent and rate-limited per unit, so a fast tick costs
+      little and makes the system quicker to correct a unit that was changed at the
+      wall. The per-unit rate limit, not this, is what protects the compressor.
+    type: number
+    unit: seconds
+    target: operation.tick_seconds
+    default: 30
+    measured: false
+  - id: write_interval_seconds
+    ask: At minimum, how long between two commands to the same unit?
+    why: The per-unit rate limit. It keeps the reconciler clear of the compressor's
+      own anti-cycle lockout even if something upstream changes its mind rapidly.
+    type: number
+    unit: seconds
+    target: operation.write_interval_seconds
+    default: 180
+    measured: false
+  - id: stale_after_minutes
+    ask: After how long without an update is a temperature reading not to be trusted?
+    why: 'A room with no trustworthy reading stands by and says so, rather than guessing
+      — a stale sensor otherwise produces a confident wrong decision for the whole
+      group. Battery sensors that report on change need a generous value; a mains-powered
+      one that reports every minute does not. Applies to the separate room sensors
+      only: an indoor unit''s own reading is trusted while the unit is reachable,
+      because units that report only on change would otherwise look dead while a room
+      holds steady.'
+    type: number
+    unit: minutes
+    target: operation.stale_after_minutes
+    default: 30
+    measured: false
+- title: Telemetry
+  note: 'The participation curves in HARVEST §C2 are the only numbers here that must
+    be measured rather than reasoned about, and inertia is the same. Telemetry is
+    what makes refitting them possible: one record per cycle with target, measured,
+    outdoor and the decision, which tools/fit_curves.py turns back into a curve. Without
+    it the numbers can only ever be guessed at again.'
+  questions:
+  - id: telemetry_enabled
+    ask: Should every cycle be recorded for later analysis?
+    why: 'Writes one JSON object per cycle: outdoor temperature, and for each room
+      its target, measured temperature, what it wanted, what it was told to do and
+      why. This is the raw material for fitting the overshoot curve and for replaying
+      history against candidate inertia values offline — which is possible precisely
+      because the planner is a pure function.'
+    type: boolean
+    target: telemetry.enabled
+    default: true
+    measured: true
+  - id: telemetry_file
+    ask: What should the telemetry file be called?
+    why: Relative to the Home Assistant configuration directory. One JSON object per
+      line, so it can be read incrementally and tailed.
+    type: text
+    target: telemetry.file
+    default: multisplit-telemetry.jsonl
+    measured: true
+  - id: telemetry_on_change
+    ask: Should every tick be recorded, or only the ticks that change something?
+    why: 'Recording every tick is mostly redundant and it is what makes the file useless:
+      at a 30 second tick and five rooms it is about 1.8 kB a record, 4.9 MB a day,
+      so a 25 MB file holds five days. The curves need a season. Recording only when
+      something changes -- a mode, a target, what a room wants, or a room''s temperature
+      moving more than the threshold below -- plus a periodic heartbeat, keeps every
+      transition and every point of a room''s coast while dropping the identical ticks
+      in between. That is roughly a tenth of the volume for the same information.'
+    type: boolean
+    target: telemetry.on_change
+    default: true
+    measured: true
+  - id: telemetry_movement
+    ask: How far must a room's temperature move before that alone is recorded?
+    why: What gives the coast its resolution. A room drifting after being switched
+      off is the measurement tools/fit_curves.py needs most, and it is the one thing
+      a change-triggered record would otherwise miss. Smaller means finer curves and
+      a larger file.
+    type: number
+    unit: degrees
+    target: telemetry.movement
+    default: 0.2
+    measured: false
+  - id: telemetry_heartbeat_minutes
+    ask: How often should a record be written even when nothing has changed?
+    why: So a quiet file means a quiet system rather than a broken recorder, and so
+      there is a baseline to compare against. Ignored when every tick is being recorded.
+    type: number
+    unit: minutes
+    target: telemetry.heartbeat_minutes
+    default: 15
+    measured: false
+  - id: telemetry_max_mb
+    ask: How large may the telemetry file grow before it is rotated?
+    why: On rotation the current file is kept as .1 and a new one started, so twice
+      this is the history actually retained. With change-triggered recording this
+      works out at roughly half a megabyte a day, so 100 MB is comfortably a heating
+      season either side of a rotation -- which is the span the participation curves
+      need.
+    type: number
+    unit: megabytes
+    target: telemetry.max_mb
+    default: 100
+    measured: false
+  - id: telemetry_events
+    ask: Should each cycle also be fired as a Home Assistant event?
+    why: 'Fires multisplit_cycle, which automations and the logbook can react to.
+      Independent of the file: the file is for analysis, the event is for reacting.'
+    type: boolean
+    target: telemetry.events
+    default: true
+    measured: false
+- title: Outdoor units and rooms
+  questions:
+  - id: groups
+    ask: What are the outdoor units, and what should each be called?
+    why: One group per outdoor unit. Rooms on the same outdoor unit cannot heat and
+      cool at the same time -- that constraint is the whole reason this system exists.
+    type: records
+    target: groups
+    key_field: key
+    fields:
+    - name: key
+      label: Key
+      type: slug
+      help: A short name used in entity ids. Lower case, no spaces.
+    - name: name
+      label: Name
+      type: text
+      help: What to call this outdoor unit in the UI.
+  - id: rooms
+    ask: Which rooms are on which outdoor unit, and what does each talk to?
+    why: '`temperature_sensors` is in preference order; the first reading that is
+      not stale wins. An empty list falls back to the indoor unit''s own sensor, which
+      sits in the return air path and reads warm while heating -- it measures the
+      unit, not the room, so every threshold inherits that bias.
+
+      Optional per room: `owner`, the Home Assistant user (name or id) who may edit
+      the room''s schedule besides admins, or a list of them for a shared room (`owner:
+      [Alex, Sam]`) -- without one, only admins can; and `min_target` / `max_target`,
+      the range every target for the room must sit in, schedule and thermostat alike
+      -- without them, the group''s setpoint range.
+
+      Also optional: `lockout_sensor`, a binary sensor that is on while a window or
+      door in the room is open. While it is on the room stands aside -- no vote, unit
+      off, status "window open" -- and rejoins when it closes. Point it at the indoor
+      unit''s own "Window lockout" entity, which turns on only after the device''s
+      grace; for a raw contact sensor add `lockout_grace` (minutes) so a door walked
+      through changes nothing.'
+    type: records
+    target: rooms
+    key_field: key
+    fields:
+    - name: key
+      label: Key
+      type: slug
+      help: A short name used in entity ids. Lower case, no spaces.
+    - name: name
+      label: Name
+      type: text
+      help: What to call this room in the UI.
+    - name: group
+      label: Outdoor unit
+      type: group
+      help: Which outdoor unit serves this room.
+    - name: climate_entity
+      label: Indoor unit
+      type: entity
+      domain: climate
+      help: The climate entity this room's unit is controlled through.
+    - name: temperature_sensors
+      label: Room temperature
+      type: entity
+      domain: sensor
+      multiple: true
+      optional: true
+      help: In preference order; the first reading that is not stale wins. Leave empty
+        to fall back to the indoor unit's own sensor, which sits in the return air
+        path and reads warm while heating.
+    - name: lockout_sensor
+      label: Window or door sensor
+      type: entity
+      domain: binary_sensor
+      optional: true
+      help: On while a window or door in the room is open. While it is on the room
+        stands aside. Point it at the unit's own "Window lockout" entity where there
+        is one.
+    - name: owner
+      label: Schedule owner
+      type: text
+      optional: true
+      multiple: true
+      help: A Home Assistant user, by name or id, who may edit this room's schedule
+        besides admins. Several, comma separated, for a shared room. Empty means admins
+        only.
+- title: The duty cycle
+  note: 'Measured in the building (HARVEST.md §C). These are the numbers the design
+    could not have derived: an indoor unit cannot modulate below its minimum capacity,
+    and the compressor speed is set by whichever room is working hardest, so a nearly-satisfied
+    room overshoots by design.'
+  questions:
+  - id: cut_off_offset
+    ask: How far past target did you let a room go before powering the unit off?
+    why: 'The overshoot the duty cycle deliberately tolerates. Confirmed as a constant:
+      in this building it did not vary with outdoor temperature, which is the opposite
+      of what the design first assumed. Entered as a curve of [outdoor °C, degrees
+      past target] anyway, so it can vary later if tools/fit_curves.py ever says it
+      should; one point is a flat line.'
+    type: curve
+    unit: degrees past target
+    target: defaults.participation.cut_off_offset
+    default:
+    - - 0.0
+      - 1.5
+    measured: true
+  - id: rest_minutes
+    ask: How long did you leave the unit off, and did that depend on the weather?
+    why: This is the part that varied. An overshot room coasts for longer in mild
+      weather, so resting it longer both avoids re-heating a room that is still drifting
+      down and keeps clear of the compressor's own anti-cycle lockout.
+    type: curve
+    unit: minutes of rest
+    target: defaults.participation.rest_minutes
+    default:
+    - - 0.0
+      - 5
+    - - 7.0
+      - 15
+    - - 13.0
+      - 25
+    measured: true
+  - id: resume_deadband
+    ask: How far below target before the unit was allowed to restart?
+    why: Wider than the demand deadband, so a room does not restart the moment it
+      drifts a fraction below target.
+    type: number
+    unit: degrees below target
+    target: defaults.participation.resume_deadband
+    default: 0.5
+    measured: true
+  - id: min_on_minutes
+    ask: Once running, how long must a unit stay on before it may be stopped?
+    why: 'Anti short-cycle protection, and the reason a room already running keeps
+      its group in its mode: it cannot stop yet, so the group must not change mode
+      out from under it.'
+    type: number
+    unit: minutes
+    target: defaults.participation.min_on_minutes
+    default: 5
+    measured: false
+- title: What the system is permitted to do
+  questions:
+  - id: cool_below
+    ask: Below what outdoor temperature should cooling be refused?
+    why: A cooling request below this is rejected immediately with a reason, rather
+      than waiting indefinitely for an outdoor unit that will not deliver it. null
+      disables the lockout.
+    type: number_or_null
+    unit: °C outdoor
+    target: defaults.policy.cool_below
+    default: 20.0
+    measured: true
+  - id: heat_above
+    ask: Above what outdoor temperature should heating be refused?
+    why: The mirror of the cooling lockout. null disables it. With cooling refused
+      below 20 and heating refused above 24, the band between them allows both and
+      the arbitration decides; outside it the weather decides. The loader rejects
+      the pair if they ever cross over and leave an outdoor band where neither mode
+      is permitted.
+    type: number_or_null
+    unit: °C outdoor
+    target: defaults.policy.heat_above
+    default: 24.0
+    measured: true
+  - id: lockout_hysteresis
+    ask: How far past a lockout must the weather go before it lifts?
+    why: Without this, an outdoor temperature sitting on the threshold allows and
+      forbids cooling on alternate cycles and the group changes its mind as fast as
+      the sensor noise.
+    type: number
+    unit: degrees
+    target: defaults.policy.lockout_hysteresis
+    default: 1.0
+    measured: false
+  - id: season
+    ask: Should the system be locked to one season, or decide for itself?
+    why: A seasonal lock is a cheap way to stop a sunny February afternoon from asking
+      for cooling. `auto` lets the lockouts decide instead.
+    type: choice
+    options:
+    - heat
+    - cool
+    - auto
+    target: defaults.policy.season
+    default: auto
+    measured: true
+  - id: setpoint_range
+    ask: What is the lowest and highest target temperature anyone may set?
+    why: 'Clamps every target, however it arrives -- including the away setback below,
+      which is why the loader refuses a range that would clamp it. First given as
+      18-26, which could not hold alongside a 16 degree away target: the setback would
+      have been clamped up to 18 and silently never taken effect. Settled at 16-26
+      so the setback does what it says.'
+    type: pair
+    unit: °C
+    target: defaults.policy.setpoint_range
+    default:
+    - 16.0
+    - 26.0
+    measured: true
+  - id: deadband
+    ask: How far from target before a room counts as wanting something?
+    why: Smaller than the resume band, because this decides whether a room has an
+      opinion at all, not whether its unit should start.
+    type: number
+    unit: degrees
+    target: defaults.policy.deadband
+    default: 0.3
+    measured: false
+  - id: overshoot_tolerance
+    ask: How far past target may a room sit before it counts as wanting the opposite
+      mode?
+    why: Must exceed the cut-off above. A room parked at +1.5 by the duty cycle must
+      not be read as asking for cooling, or the two controllers are permanently opposed
+      and the compressor pays for it. Checked at load time against every room's cut-off.
+    type: number
+    unit: degrees
+    target: defaults.policy.overshoot_tolerance
+    default: 1.5
+    measured: true
+- title: Comfort targets
+  note: What a room should be when nothing more specific says otherwise. Once schedules
+    are wired in these become the fallback rather than the rule.
+  questions:
+  - id: default_target
+    ask: What should a room aim for when no schedule applies?
+    why: The target a room gets in the absence of a schedule entity, an override or
+      an away state. Every room shares it until per-room schedules exist.
+    type: number
+    unit: °C
+    target: defaults.intent.default_target
+    default: 20.0
+    measured: true
+  - id: comfort_band
+    ask: How far above the heating target may a room sit before it would rather be
+      cooled?
+    why: 'Zero is a single setpoint and behaves as it always has. Any wider and the
+      pair becomes a comfort band -- heat below 20, cool above 23, do not fuss in
+      between -- which is usually closer to what someone actually wants, because it
+      says where they are indifferent.
+
+      This is the honest version of setting a unit to its own dual setpoint. A unit
+      set to a band decides heat or cool for itself, from its own room, with no sight
+      of the others sharing the compressor -- a decision it has no business taking
+      on a multi-split, since choosing costs every other room its mode. Expressed
+      here, the same intent is arbitrated by the one component that can see the whole
+      group, against the lockouts and the duty cycle, with a reason.
+
+      Heating aims at the bottom of the band and cooling at the top, so neither drives
+      the room further into it than asked. A room may override this with its own `band`.'
+    type: number
+    unit: degrees
+    target: defaults.intent.band
+    default: 2.0
+    measured: true
+  - id: min_block_minutes
+    ask: What is the shortest setting a room's schedule may contain?
+    why: Measured from one mark to the next, wrapping the week. A schedule that changes
+      target every few minutes short-cycles a compressor shared with other rooms,
+      so a mark that would leave a shorter setting is refused with a reason. Zero
+      allows any length.
+    type: number
+    unit: minutes
+    target: defaults.intent.min_block_minutes
+    default: 30
+    measured: false
+  - id: away_target
+    ask: What should a room aim for when the house is unoccupied?
+    why: The setback. It must sit inside the setpoint range above, or it is clamped
+      and never takes effect -- the loader checks this, because a clamped setback
+      looks exactly like a broken schedule.
+    type: number
+    unit: °C
+    target: defaults.intent.away_target
+    default: 16.0
+    measured: true
+  - id: frost_below
+    ask: Below what room temperature must a room be heated, whatever else is set?
+    why: Frost protection. A room this cold is heated even if it is away, has been
+      switched off, has a stale sensor, or its heating is locked out by the weather
+      or the season -- every one of which can otherwise leave a unit off while pipes
+      freeze. It must sit below the away target, or it would take over from the setback.
+      null on both this and the next turns frost protection off.
+    type: number_or_null
+    unit: °C
+    target: defaults.intent.frost_below
+    default: 7.0
+    measured: true
+  - id: frost_release
+    ask: Up to what temperature does frost protection keep heating?
+    why: It latches between the two, so a room hovering at the threshold is not switched
+      on and off with the sensor's noise. The unit is asked for its lowest setpoint
+      and stopped here, because most units cannot be set this low.
+    type: number_or_null
+    unit: °C
+    target: defaults.intent.frost_release
+    default: 10.0
+    measured: true
+- title: Changeover resistance
+  note: Replaces the hysteresis blueprint, the minimum mode runtime and the vote thresholds
+    with one decaying bonus. HARVEST.md §D holds the old values, which are the evidence
+    for what to put here.
+  questions:
+  - id: inertia_weight
+    ask: How strongly should the group resist changing mode?
+    why: A score bonus for staying put. Too low and it churns; too high and it is
+      slow to respond to a genuine need. Unlike a hard minimum runtime it only biases
+      the decision -- the system is never forbidden from responding.
+    type: number
+    target: defaults.policy.inertia_weight
+    default: 2.0
+    measured: false
+  - id: inertia_half_life_minutes
+    ask: How quickly should that resistance fade?
+    why: The bonus halves every interval, so sustained demand eventually wins.
+    type: number
+    unit: minutes
+    target: defaults.policy.inertia_half_life_minutes
+    default: 20
+    measured: false
+  - id: aging_rate
+    ask: How fast should an unserved room gain priority?
+    why: 'Extra weight per hour a room''s demand goes unmet. This is what makes starvation
+      impossible by construction and replaces the request and approve protocol: a
+      genuinely starved room wins eventually, with nobody pressing a button.'
+    type: number
+    unit: weight per hour
+    target: defaults.policy.aging_rate
+    default: 0.5
+    measured: false
+  - id: stale_grace_minutes
+    ask: How long may a running room keep its last decision once its reading goes
+      stale?
+    why: 'A room that is idle never starts on a stale reading. One already running
+      keeps its mode for this long, still honouring its cut-off against the last value
+      seen, and then fails safe and stops. Without it, a sensor going quiet mid-cycle
+      withdraws heat from a room that may still be below target. Zero restores the
+      old rule: stale means stop.'
+    type: number
+    unit: minutes
+    target: defaults.policy.stale_grace_minutes
+    default: 20
+    measured: false
+  - id: solar_boost
+    ask: On surplus, how far into its comfort band should a room aim?
+    why: Heating aims this much above the bottom of the band (cooling this much below
+      the top), never past the other end. It only applies while one mode is permitted
+      -- with both open, narrowing the band invites heat against cool -- and it does
+      nothing with a band of zero, since there is nothing to bank into. Zero turns
+      banking off. A group may override it in its own policy, which matters for an
+      outdoor unit whose minimum output a small surplus cannot cover.
+    type: number
+    unit: degrees
+    target: defaults.policy.solar_boost
+    default: 1.0
+    measured: false

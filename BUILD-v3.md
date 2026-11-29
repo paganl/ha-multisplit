@@ -1,5 +1,11 @@
 # What we build in Home Assistant
 
+> **Sections 0 and 4 are superseded** by
+> [DESIGN-configuration.md](DESIGN-configuration.md). The configuration no
+> longer lives in a file the user edits: the config entry owns it, YAML seeds
+> and records it, and the questions are asked through a guided flow. The rest
+> of this document still stands.
+
 Companion to [DESIGN-v3.md](DESIGN-v3.md). That document says *what the
 architecture is*; this one says *what gets written, in what order, and how each
 piece is proved before the next one starts*.

@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.8.0 — 2026-11-29
+
+The configuration moves into Home Assistant. Setup is now a guided flow, and
+nothing is written to the configuration directory. **Existing installations
+upgrade without answering anything** — the entry imports the
+`multisplit.yaml` it is already running on, once.
+
+Both objections that held up the Marketplace submission
+([hacs/default#14443](https://github.com/hacs/default/pull/14443)) were
+symptoms of one thing: the file being the live source of truth. See
+[DESIGN-configuration.md](DESIGN-configuration.md).
+
+**Setup and reconfiguration**
+
+- **Four questions, not thirty-eight.** Only the outdoor sensor, a solar
+  export sensor, the outdoor units and the rooms have no sensible default.
+  The other thirty-four ship with one — seventeen measured on a real
+  installation, seventeen assumed — and live under **Advanced**, each
+  carrying the reasoning for the number.
+- **Rooms and outdoor units are added one at a time**, with an entity picker
+  for the indoor unit and the sensors, and a dropdown for the outdoor unit.
+  They used to be a YAML blob in a text box, which is where the reconfigure
+  defects came from. Curves and pairs are still YAML, under Advanced only.
+- **Clearing a field goes back to the shipped default** rather than storing
+  the old value, so a later release that improves a default reaches
+  installations that never overrode it.
+- The whole configuration is validated through the real loader before any of
+  it is kept, so a configuration that cannot start is never stored.
+
+**Configuration**
+
+- **The config entry owns the configuration.** Answers live in the entry's
+  options. The options flow used to write `questionnaire.yaml` and
+  `multisplit.yaml` into the configuration directory, which silently replaced
+  whatever had been edited there, comments and all.
+- **`multisplit.yaml` is read, never written.** A file already in the
+  configuration directory is offered as a starting point at setup and
+  imported once.
+- **New service `multisplit.export_config`** renders the live configuration
+  back out as commented YAML, so it can be kept in version control or used to
+  set up another installation. Without it, a repository a configuration came
+  from quietly becomes a document that still looks authoritative.
+- **New service `multisplit.import_config`** re-seeds the entry from the
+  configuration directory.
+- **Translations ship static.** The integration used to rewrite its own
+  `translations/en.json` at runtime, so every update overwrote it, the
+  installed files stopped matching the release, and new labels only appeared
+  after a restart.
+- `spec.yaml` ships the questions with the reference installation's answers
+  folded into defaults; `questionnaire.yaml` remains the authored source and
+  generates it. `yaml_config.py` is gone.
+
+**Fixed**
+
+- **An optional question with no default was reported as missing**, so a
+  fresh installation could not finish setup without a solar export sensor.
+  Found by the new flow tests on their first run; it had never been reachable
+  before, because the authored questionnaire always answered it.
+
+**Tests**
+
+- **`tests/test_config_flow.py` drives the flows against a real Home
+  Assistant** through `pytest-homeassistant-custom-component`, as a second CI
+  job. Every defect in this project has been in the seam with Home Assistant,
+  and the suite could not reach that seam; this change is entirely in it. Two
+  of the tests assert the review's objections directly: that a completed flow
+  leaves the configuration directory byte-identical, and that the shipped
+  translations are not rewritten.
+- The pure core tests still need nothing but `pytest` and `pyyaml`, and the
+  `core` job still installs nothing else.
+
 ## 0.7.2 — 2026-11-29
 
 Documentation and examples only. No behaviour change, and no configuration

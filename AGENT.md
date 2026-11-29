@@ -37,17 +37,30 @@ and Home Assistant's, not in the planner. Be most careful there.
 
 ## Configuration is generated, never hand-written
 
-`questionnaire.yaml` is the source. It holds each question in the words it was
-asked, the answer, and `why` — what the number actually does.
+`questionnaire.yaml` is the authored source. It holds each question in the
+words it was asked, the answer from a reference installation, and `why` —
+what the number actually does.
 
 ```bash
-python tools/build_config.py          # regenerate multisplit.yaml, strings.json, en.json
+python tools/build_config.py          # regenerate multisplit.yaml, spec.yaml, strings.json, en.json
 python tools/build_config.py --ask    # walk through whatever is unanswered
 python tools/build_config.py --check  # fail if the generated files have drifted (CI runs this)
 ```
 
 Edit `questionnaire.yaml`, then regenerate. Never edit `multisplit.yaml`,
-`strings.json` or `translations/en.json` by hand — CI will catch it.
+`spec.yaml`, `strings.json` or `translations/en.json` by hand — CI will
+catch it.
+
+**At runtime the config entry owns the configuration, not a file.**
+`spec.yaml` ships the questions with the answers folded into defaults; the
+entry stores only the answers that differ. The integration reads
+`multisplit.yaml` once to seed a new entry and **never writes to the
+configuration directory** — that rejected the HACS submission once, and it
+destroys work it cannot see. See [DESIGN-configuration.md](DESIGN-configuration.md).
+
+Labels and help text are generated into `strings.json` at build time and
+shipped. Never regenerate them at runtime: an update overwrites the file and
+the installed files stop matching the release.
 
 **Nothing in the Python holds a threshold, a curve, an entity id or a room
 name.** A missing key is an error, not a silent default: a hidden default is
@@ -61,6 +74,14 @@ UNMEASURED, so the assumption is visible.
 python -m pytest -q
 python tools/build_config.py --check
 ```
+
+The suite runs in two halves, and CI runs them as two jobs. The pure core
+tests need nothing but `pytest` and `pyyaml` — that is the point of them, and
+the `core` job installs nothing else. `tests/test_config_flow.py` drives the
+real thing through `pytest-homeassistant-custom-component` and skips itself
+when that is absent. Anything touching the Home Assistant seam belongs in the
+second half, because that seam is where every defect in this project has
+been.
 
 - **Bump `manifest.json` whenever you add a CHANGELOG entry.** Custom
   integrations need a version, and Home Assistant caches by it, so a fix

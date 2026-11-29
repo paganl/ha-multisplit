@@ -41,20 +41,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install homeassistant
+      - run: pip install pytest-homeassistant-custom-component home-assistant-frontend
       - name: every module imports against the installed Home Assistant
         run: |
           python - <<'PY'
           import importlib, sys
           sys.path.insert(0, ".")
           for module in (
-              "const", "generate", "yaml_config", "entity", "measurement", "comfort",
+              "const", "generate", "configuration", "entity", "measurement", "comfort",
               "reconciler", "telemetry", "diagnostics", "coordinator", "config_flow",
               "sensor", "binary_sensor", "climate", "__init__",
           ):
               importlib.import_module(f"custom_components.multisplit.{module}")
               print("ok", module)
           PY
+      - name: the config and options flows, driven for real
+        # This change moved the configuration into the entry, so the flow is
+        # now the only way in. It gets tested against a real Home Assistant
+        # rather than read carefully.
+        run: python -m pytest tests/test_config_flow.py -q
 
   hassfest:
     # Home Assistant's own manifest and structure validation.

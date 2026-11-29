@@ -1,31 +1,170 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Multi-split climate control",
-        "description": "Reads multisplit.yaml from the configuration directory. Generate it from questionnaire.yaml first."
+      "found": {
+        "title": "Start from the file you already have",
+        "description": "Found {file} in the configuration directory, with {summary}. It can be used as a starting point. It is read once and never written: from then on the configuration lives in Home Assistant, and multisplit.export_config writes it back out.",
+        "data": {
+          "import": "Use it"
+        }
+      },
+      "essentials": {
+        "title": "Sensors",
+        "description": "The two entities that have no sensible default. Everything else ships with one.",
+        "data": {
+          "outdoor_sensor": "Which entity reports the outdoor temperature?",
+          "surplus_sensor": "Which binary sensor is on while the house is exporting to the grid?"
+        },
+        "data_description": {
+          "outdoor_sensor": "Every lockout and every participation curve is indexed against this entity, so the curves are only valid while it stays the same one. A weather service is usually better than the outdoor unit's own sensor, which sits in a sun-trap often enough to read several degrees off.",
+          "surplus_sensor": "Exporting means generating more than the house uses, which is when heat is cheapest to make: once net metering ends, exported power is worth far less than imported power. While it is on, rooms work towards the far end of their comfort band and the building stores the heat for later. Leave empty (null) for no sensor, which never banks. Only on/off is read; unavailable counts as off."
+        }
+      },
+      "group": {
+        "title": "Outdoor unit",
+        "description": "One entry per outdoor unit. Rooms on the same outdoor unit cannot heat and cool at the same time, which is the constraint this integration exists to manage.",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "add_another": "Add another when this one is saved",
+          "remove": "Remove this one"
+        },
+        "data_description": {
+          "key": "A short name used in entity ids. Lower case, no spaces.",
+          "name": "What to call this outdoor unit in the UI."
+        }
+      },
+      "room": {
+        "title": "Room",
+        "description": "One entry per room. Everything not asked here has a default that can be changed later under Advanced.",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "group": "Outdoor unit",
+          "climate_entity": "Indoor unit",
+          "temperature_sensors": "Room temperature",
+          "lockout_sensor": "Window or door sensor",
+          "owner": "Schedule owner",
+          "add_another": "Add another when this one is saved",
+          "remove": "Remove this one"
+        },
+        "data_description": {
+          "key": "A short name used in entity ids. Lower case, no spaces.",
+          "name": "What to call this room in the UI.",
+          "group": "Which outdoor unit serves this room.",
+          "climate_entity": "The climate entity this room's unit is controlled through.",
+          "temperature_sensors": "In preference order; the first reading that is not stale wins. Leave empty to fall back to the indoor unit's own sensor, which sits in the return air path and reads warm while heating.",
+          "lockout_sensor": "On while a window or door in the room is open. While it is on the room stands aside. Point it at the unit's own \"Window lockout\" entity where there is one.",
+          "owner": "A Home Assistant user, by name or id, who may edit this room's schedule besides admins. Several, comma separated, for a shared room. Empty means admins only."
+        }
       }
     },
     "abort": {
-      "single_instance_allowed": "Multi-split climate control is already set up.",
-      "file_missing": "multisplit.yaml was not found in the configuration directory."
+      "single_instance_allowed": "Multi-split climate control is already set up."
     },
     "error": {
-      "invalid_config": "{problems}"
+      "invalid_config": "{problems}",
+      "invalid_answer": "{problems}",
+      "required": "This one has no default, so it has to be answered."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Reconfigure",
-        "description": "Pick a section to change. Answers are written back to questionnaire.yaml, multisplit.yaml is regenerated, and the controller restarts.",
+        "title": "Multi-split climate control",
+        "menu_options": {
+          "essentials": "Sensors",
+          "rooms": "Rooms",
+          "groups": "Outdoor units",
+          "advanced": "Advanced"
+        }
+      },
+      "essentials": {
+        "title": "Sensors",
+        "description": "The two entities that have no sensible default. Everything else ships with one.",
+        "data": {
+          "outdoor_sensor": "Which entity reports the outdoor temperature?",
+          "surplus_sensor": "Which binary sensor is on while the house is exporting to the grid?"
+        },
+        "data_description": {
+          "outdoor_sensor": "Every lockout and every participation curve is indexed against this entity, so the curves are only valid while it stays the same one. A weather service is usually better than the outdoor unit's own sensor, which sits in a sun-trap often enough to read several degrees off.",
+          "surplus_sensor": "Exporting means generating more than the house uses, which is when heat is cheapest to make: once net metering ends, exported power is worth far less than imported power. While it is on, rooms work towards the far end of their comfort band and the building stores the heat for later. Leave empty (null) for no sensor, which never banks. Only on/off is read; unavailable counts as off."
+        }
+      },
+      "rooms": {
+        "title": "Rooms",
+        "menu_options": {
+          "edit_room": "Change a room",
+          "add_room": "Add a room"
+        }
+      },
+      "groups": {
+        "title": "Outdoor units",
+        "menu_options": {
+          "edit_group": "Change an outdoor unit",
+          "add_group": "Add an outdoor unit"
+        }
+      },
+      "edit_room": {
+        "title": "Which room?",
+        "data": {
+          "which": "Room"
+        }
+      },
+      "edit_group": {
+        "title": "Which outdoor unit?",
+        "data": {
+          "which": "Outdoor unit"
+        }
+      },
+      "add_room": {
+        "title": "Room",
+        "description": "One entry per room. Everything not asked here has a default that can be changed later under Advanced.",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "group": "Outdoor unit",
+          "climate_entity": "Indoor unit",
+          "temperature_sensors": "Room temperature",
+          "lockout_sensor": "Window or door sensor",
+          "owner": "Schedule owner",
+          "add_another": "Add another when this one is saved",
+          "remove": "Remove this one"
+        },
+        "data_description": {
+          "key": "A short name used in entity ids. Lower case, no spaces.",
+          "name": "What to call this room in the UI.",
+          "group": "Which outdoor unit serves this room.",
+          "climate_entity": "The climate entity this room's unit is controlled through.",
+          "temperature_sensors": "In preference order; the first reading that is not stale wins. Leave empty to fall back to the indoor unit's own sensor, which sits in the return air path and reads warm while heating.",
+          "lockout_sensor": "On while a window or door in the room is open. While it is on the room stands aside. Point it at the unit's own \"Window lockout\" entity where there is one.",
+          "owner": "A Home Assistant user, by name or id, who may edit this room's schedule besides admins. Several, comma separated, for a shared room. Empty means admins only."
+        }
+      },
+      "add_group": {
+        "title": "Outdoor unit",
+        "description": "One entry per outdoor unit. Rooms on the same outdoor unit cannot heat and cool at the same time, which is the constraint this integration exists to manage.",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "add_another": "Add another when this one is saved",
+          "remove": "Remove this one"
+        },
+        "data_description": {
+          "key": "A short name used in entity ids. Lower case, no spaces.",
+          "name": "What to call this outdoor unit in the UI."
+        }
+      },
+      "advanced": {
+        "title": "Advanced",
+        "description": "Every one of these ships with a default. Clearing a field puts it back to the default, so a later release that improves it reaches this installation.",
         "data": {
           "section": "Section"
         }
       },
-      "edit": {
+      "tune": {
         "title": "{section}",
-        "description": "Leave a field as it is to keep the current answer. Curves and lists are edited as YAML.",
+        "description": "Clear a field to go back to the shipped default. Curves and pairs are still edited as YAML.",
         "data": {
           "outdoor_sensor": "Which entity reports the outdoor temperature?",
           "surplus_sensor": "Which binary sensor is on while the house is exporting to the grid?",
@@ -111,9 +250,16 @@
     "error": {
       "invalid_answer": "{problems}",
       "invalid_config": "{problems}"
+    }
+  },
+  "services": {
+    "export_config": {
+      "name": "Export configuration",
+      "description": "Return the live configuration as commented YAML, to keep in version control or to set up another installation."
     },
-    "abort": {
-      "questionnaire_missing": "questionnaire.yaml was not found in the configuration directory, so there is nothing to reconfigure. Copy it there, or edit multisplit.yaml by hand and call multisplit.reload."
+    "import_config": {
+      "name": "Import configuration",
+      "description": "Replace the configuration with multisplit.yaml or questionnaire.yaml from the configuration directory."
     }
   }
 }

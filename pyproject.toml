@@ -1,6 +1,11 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# Needed by pytest-homeassistant-custom-component, which the config-flow
+# tests use. The pure-core tests are synchronous and unaffected, and they
+# still run with nothing but pytest and pyyaml installed.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100

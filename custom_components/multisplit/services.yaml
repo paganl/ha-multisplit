@@ -131,3 +131,13 @@ set_away:
         away on; leave empty to stay away until set back.
       selector:
         datetime:
+
+export_config:
+  # No fields: it returns the whole configuration. The counterpart to
+  # seeding an entry from a file -- tune in the UI, export, commit.
+  fields: {}
+
+import_config:
+  # Replaces the configuration with the file in the configuration
+  # directory. Admin only, and it restarts the controller.
+  fields: {}

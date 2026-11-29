@@ -1,8 +1,12 @@
 """Multi-split climate control.
 
-Configuration lives in multisplit.yaml in the Home Assistant configuration
-directory, generated from questionnaire.yaml. Nothing in this package holds a
-threshold, a curve, an entity id or a room name.
+The configuration lives in the config entry, as answers to the questions in
+spec.yaml. Nothing in this package holds a threshold, a curve, an entity id
+or a room name.
+
+A multisplit.yaml in the configuration directory is read once to seed a new
+entry and never written; ``multisplit.export_config`` renders the live
+configuration back out. See DESIGN-configuration.md.
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
@@ -31,14 +35,26 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from . import measurement
+from .configuration import (
+    ANSWERS,
+    MissingAnswers,
+    answers_of,
+    build,
+    import_from_disk,
+    load_spec,
+    render,
+)
 from .const import (
     ATTR_ROOM,
     ATTR_UNTIL,
     CONFIG_FILE,
     DOMAIN,
     PLATFORMS,
+    QUESTIONNAIRE_FILE,
     SERVICE_CLEAR_OVERRIDE,
     SERVICE_EXPLAIN,
+    SERVICE_EXPORT_CONFIG,
+    SERVICE_IMPORT_CONFIG,
     SERVICE_RESUME_SCHEDULE,
     SERVICE_RELOAD,
     SERVICE_SET_AWAY,
@@ -54,7 +70,6 @@ from .coordinator import MultisplitCoordinator
 from .core.config import ConfigError, SystemConfig
 from .core.schedule import DAYS, Mark, parse_time
 from .core.naming import describe_missing
-from .yaml_config import load_file
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,14 +137,16 @@ def _config_path(hass: HomeAssistant) -> Path:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Read the configuration, start the coordinator, publish the entities."""
-    path = _config_path(hass)
+    spec = await hass.async_add_executor_job(load_spec)
+    answers = answers_of(entry)
 
     try:
-        config: SystemConfig = await hass.async_add_executor_job(load_file, path)
-    except FileNotFoundError as error:
-        raise ConfigEntryNotReady(
-            f"{CONFIG_FILE} is not in the configuration directory. Copy it there, "
-            "or generate it from questionnaire.yaml."
+        config: SystemConfig = await hass.async_add_executor_job(build, spec, answers)
+    except MissingAnswers as error:
+        # Not ConfigEntryNotReady: no amount of retrying answers a question.
+        raise ConfigEntryError(
+            f"the configuration is incomplete: {error}. Reconfigure the "
+            "integration to fill it in."
         ) from error
     except ConfigError as error:
         # Log each problem as its own record before raising. A multi-line
@@ -137,7 +154,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # list is the only useful part of it -- a count of four with the four
         # lines missing tells nobody anything.
         _LOGGER.error(
-            "multisplit: %s is not valid — %d problem(s):", path, len(error.problems)
+            "multisplit: the configuration is not valid — %d problem(s):",
+            len(error.problems),
         )
         for problem in error.problems:
             _LOGGER.error("multisplit:   %s", problem)
@@ -145,7 +163,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _LOGGER.error("multisplit: %s", ConfigError.STALE_HINT)
 
         # Not ConfigEntryNotReady: retrying will not fix a typo.
-        raise HomeAssistantError(f"{CONFIG_FILE} is not valid:\n{error}") from error
+        raise ConfigEntryError(f"the configuration is not valid:\n{error}") from error
 
     # Keys this file predates, filled with their documented defaults. A
     # warning rather than an error: the file means what it always meant, but
@@ -308,6 +326,39 @@ def _async_check_entities_later(
     entry.async_on_unload(_cancel_if_not_fired)
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """A 0.7 entry kept nothing: the file in the configuration directory was
+    the configuration. Import it once, so an upgrade answers no questions."""
+    if entry.version >= 2:
+        return True
+
+    spec = await hass.async_add_executor_job(load_spec)
+    answers, source = await hass.async_add_executor_job(
+        import_from_disk, hass.config.config_dir, spec
+    )
+    if not answers:
+        _LOGGER.error(
+            "multisplit: upgrading needs the configuration this entry was "
+            "running on, and neither %s nor %s is in the configuration "
+            "directory. Reconfigure the integration, or put the file back "
+            "and reload.",
+            CONFIG_FILE,
+            QUESTIONNAIRE_FILE,
+        )
+        return False
+
+    hass.config_entries.async_update_entry(
+        entry, options={**(entry.options or {}), ANSWERS: answers}, version=2
+    )
+    _LOGGER.info(
+        "multisplit: imported the configuration from %s into the entry; that "
+        "file is no longer read, and is no longer written either. "
+        "multisplit.export_config renders it back out.",
+        source,
+    )
+    return True
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if coordinator is not None:
@@ -326,6 +377,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_RESUME_SCHEDULE,
                 SERVICE_SET_SCHEDULE,
                 SERVICE_SET_AWAY,
+                SERVICE_EXPORT_CONFIG,
+                SERVICE_IMPORT_CONFIG,
             ):
                 hass.services.async_remove(DOMAIN, service)
     return unloaded
@@ -354,9 +407,58 @@ def _async_register_services(hass: HomeAssistant) -> None:
         return
 
     async def reload(call: ServiceCall) -> None:
-        """Re-read multisplit.yaml without restarting Home Assistant."""
+        """Restart the controller without restarting Home Assistant."""
         for entry in hass.config_entries.async_entries(DOMAIN):
             await hass.config_entries.async_reload(entry.entry_id)
+
+    async def export_config(call: ServiceCall) -> ServiceResponse:
+        """The live configuration as commented YAML.
+
+        The counterpart to seeding from a file: tune in the UI, export, and
+        commit the result. Without this the repository a configuration came
+        from quietly becomes a document that still looks authoritative.
+        """
+        entries = hass.config_entries.async_entries(DOMAIN)
+        if not entries:
+            raise HomeAssistantError("there is no configuration to export")
+        spec = await hass.async_add_executor_job(load_spec)
+        try:
+            text = await hass.async_add_executor_job(
+                render, spec, answers_of(entries[0])
+            )
+        except MissingAnswers as error:
+            raise HomeAssistantError(
+                f"the configuration is incomplete: {error}"
+            ) from error
+        return {"filename": CONFIG_FILE, "yaml": text}
+
+    async def import_config(call: ServiceCall) -> None:
+        """Re-seed the entry from the configuration directory.
+
+        Replaces rather than merges: a half-applied configuration is harder
+        to reason about than a wrong one, and the file it came from is the
+        way back.
+        """
+        spec = await hass.async_add_executor_job(load_spec)
+        answers, source = await hass.async_add_executor_job(
+            import_from_disk, hass.config.config_dir, spec
+        )
+        if not source:
+            raise HomeAssistantError(
+                f"neither {CONFIG_FILE} nor {QUESTIONNAIRE_FILE} is in the "
+                "configuration directory"
+            )
+        try:
+            await hass.async_add_executor_job(build, spec, answers)
+        except (MissingAnswers, ConfigError) as error:
+            raise HomeAssistantError(
+                f"{source} is not a valid configuration:\n{error}"
+            ) from error
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            hass.config_entries.async_update_entry(
+                entry, options={**(entry.options or {}), ANSWERS: answers}
+            )
+        _LOGGER.info("multisplit: configuration re-imported from %s", source)
 
     async def explain(call: ServiceCall) -> ServiceResponse:
         room = call.data.get(ATTR_ROOM)
@@ -429,6 +531,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
     # Reloading restarts the controller, so it is an admin's call.
     async_register_admin_service(hass, DOMAIN, SERVICE_RELOAD, reload)
+    async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT_CONFIG, import_config)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_CONFIG,
+        export_config,
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_EXPLAIN,

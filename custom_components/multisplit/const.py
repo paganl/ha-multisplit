@@ -23,6 +23,8 @@ SERVICE_CLEAR_OVERRIDE = "clear_override"
 SERVICE_RESUME_SCHEDULE = "resume_schedule"
 SERVICE_SET_SCHEDULE = "set_schedule"
 SERVICE_SET_AWAY = "set_away"
+SERVICE_EXPORT_CONFIG = "export_config"
+SERVICE_IMPORT_CONFIG = "import_config"
 
 #: Where the schedule card is served from. The integration serves it itself,
 #: so it needs no separate install and no dashboard resource.
