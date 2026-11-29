@@ -55,11 +55,11 @@ jobs:
               importlib.import_module(f"custom_components.multisplit.{module}")
               print("ok", module)
           PY
-      - name: the config and options flows, driven for real
-        # This change moved the configuration into the entry, so the flow is
-        # now the only way in. It gets tested against a real Home Assistant
-        # rather than read carefully.
-        run: python -m pytest tests/test_config_flow.py -q
+      - name: the whole suite, against a real Home Assistant
+        # The flows, the upgrade path and the entity surface. Running
+        # everything rather than named files so a new Home Assistant-dependent
+        # test is picked up without editing this workflow.
+        run: python -m pytest -q
 
   hassfest:
     # Home Assistant's own manifest and structure validation.
