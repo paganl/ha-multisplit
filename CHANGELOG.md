@@ -27,6 +27,14 @@
   than in somebody's log. The integration CI job now runs the whole suite
   rather than named files.
 
+**Documentation**
+
+- **A Requirements section in the README**, saying which Home Assistant
+  versions are declared, which are actually tested, and that the two are not
+  the same. The 2026.11 climate change and the 0.7.x upgrade path are
+  written down there rather than only in a changelog nobody reads before
+  installing.
+
 ## 0.8.0 — 2026-11-29
 
 The configuration moves into Home Assistant. Setup is now a guided flow, and

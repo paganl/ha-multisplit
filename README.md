@@ -45,6 +45,36 @@ untrue — and a room that cannot have what it asked for should be able to say
 - **Explains itself.** Every decision carries the reason produced by the code
   that made it. `multisplit.explain` answers "why is this room standing by?".
 
+## Requirements
+
+| | |
+| --- | --- |
+| **Home Assistant** | **2024.7.0** is the minimum declared in `hacs.json`. See the caveat below. |
+| **Python** | Whatever Home Assistant runs on. The decision layer is tested on 3.12 and 3.13. |
+| **Dependencies** | `frontend` and `http`, both built in. No external packages, no cloud account, nothing to log in to. |
+| **HACS** | Only for installing. Once installed the integration does not use it. |
+
+**What is actually tested.** CI runs the full suite against the Home Assistant
+version pinned by `pytest-homeassistant-custom-component`, currently
+**2026.10.4**, and 0.8.1 was checked by hand against **2026.11.3** as well.
+Versions between 2024.7.0 and 2026.10 are *not* tested, so treat the declared
+minimum as the oldest version the integration is *written* for rather than one
+it is known to work on. If you are running something older and it fails,
+that is a bug worth reporting — the floor is likely higher than 2024.7.0 and
+would then be raised to match.
+
+**2026.11 changed the climate API.** Home Assistant renamed the climate
+temperature properties with a `native_` prefix in 2026.11 and removes the old
+names in 2027.11. From 0.8.1 the integration provides whichever set the
+running version reads, so both sides of that change work and neither logs a
+deprecation warning. On 0.8.0 and earlier, Home Assistant 2026.11 logs three
+warnings per room at startup; they are harmless, and upgrading clears them.
+Tracked in [#18](https://github.com/paganl/ha-multisplit/issues/18).
+
+**Upgrading from 0.7.x** imports the `multisplit.yaml` the installation is
+already running on, once, and asks nothing. Leave that file where it is until
+the upgrade has run.
+
 ## Installation
 
 ### Marketplace (Home Assistant 2026.11 and later)
