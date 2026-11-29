@@ -324,6 +324,7 @@ sections:
             label: Schedule owner
             type: text
             optional: true
+            multiple: true
             help: >-
               A Home Assistant user, by name or id, who may edit this room's
               schedule besides admins. Several, comma separated, for a shared

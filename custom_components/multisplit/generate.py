@@ -210,6 +210,11 @@ def build(questionnaire: dict) -> tuple[Node, list[str], list[str]]:
             answer = question.get("answer")
 
             if answer is None:
+                if question.get("optional"):
+                    # Left blank on purpose. Emit nothing and let the loader
+                    # apply its own meaning for absent -- for a sensor, that
+                    # the feature it drives is simply off.
+                    continue
                 if "assume" not in question:
                     missing.append(f"{question['id']}: {question['ask']}")
                     continue
@@ -290,22 +295,40 @@ def generate(questionnaire: dict) -> tuple[str, list[str], list[str]]:
 # --------------------------------------------------------------------------
 
 
+ESSENTIALS = ("outdoor_sensor", "surplus_sensor")
+
+
+def _field_text(question: dict) -> tuple[dict, dict]:
+    """Labels and help for the fields of one record question."""
+    labels = {
+        field["name"]: field.get("label", field["name"])
+        for field in question.get("fields", [])
+    }
+    help_text = {
+        field["name"]: " ".join(field.get("help", "").split())
+        for field in question.get("fields", [])
+        if field.get("help")
+    }
+    return labels, help_text
+
+
 def render_translations(questionnaire: dict) -> dict:
     """Build the integration's translations from the questionnaire.
 
-    The reconfigure form shows one field per question, and the label and
-    helper text are the question and its explanation. Generating them from the
-    same file means the form cannot drift from the questionnaire -- and that
-    the person changing a threshold in the UI reads the same reasoning as the
-    person editing the YAML.
+    Every label and every piece of helper text in the UI is the question and
+    its explanation, out of the same file the configuration is built from, so
+    the form cannot drift from the questions. Generated at build time and
+    shipped: the integration never writes these at runtime, because an update
+    would overwrite them and the installed files would stop matching the
+    release.
     """
     labels: dict[str, str] = {}
     descriptions: dict[str, str] = {}
-    sections: dict[str, str] = {}
+    by_id: dict[str, dict] = {}
 
     for section in questionnaire["sections"]:
-        sections[section["title"]] = section["title"]
         for question in section["questions"]:
+            by_id[question["id"]] = question
             label = question["ask"]
             if question.get("unit"):
                 label = f"{label} ({question['unit']})"
@@ -315,41 +338,110 @@ def render_translations(questionnaire: dict) -> dict:
                 why = f"{why} Currently an assumption, not a measurement."
             descriptions[question["id"]] = why.strip()
 
+    essentials = {key: labels[key] for key in ESSENTIALS if key in labels}
+    essential_help = {key: descriptions[key] for key in ESSENTIALS if key in descriptions}
+
+    group_labels, group_help = _field_text(by_id.get("groups", {}))
+    room_labels, room_help = _field_text(by_id.get("rooms", {}))
+
+    another = "Add another when this one is saved"
+    group_form = {
+        "title": "Outdoor unit",
+        "description": (
+            "One entry per outdoor unit. Rooms on the same outdoor unit cannot "
+            "heat and cool at the same time, which is the constraint this "
+            "integration exists to manage."
+        ),
+        "data": {**group_labels, "add_another": another, "remove": "Remove this one"},
+        "data_description": group_help,
+    }
+    room_form = {
+        "title": "Room",
+        "description": (
+            "One entry per room. Everything not asked here has a default that "
+            "can be changed later under Advanced."
+        ),
+        "data": {**room_labels, "add_another": another, "remove": "Remove this one"},
+        "data_description": room_help,
+    }
+    essentials_form = {
+        "title": "Sensors",
+        "description": (
+            "The two entities that have no sensible default. Everything else "
+            "ships with one."
+        ),
+        "data": essentials,
+        "data_description": essential_help,
+    }
+
     return {
         "config": {
             "step": {
-                "user": {
-                    "title": "Multi-split climate control",
+                "found": {
+                    "title": "Start from the file you already have",
                     "description": (
-                        "Reads multisplit.yaml from the configuration directory. "
-                        "Generate it from questionnaire.yaml first."
+                        "Found {file} in the configuration directory, with "
+                        "{summary}. It can be used as a starting point. It is "
+                        "read once and never written: from then on the "
+                        "configuration lives in Home Assistant, and "
+                        "multisplit.export_config writes it back out."
                     ),
-                }
+                    "data": {"import": "Use it"},
+                },
+                "essentials": essentials_form,
+                "group": group_form,
+                "room": room_form,
             },
             "abort": {
                 "single_instance_allowed": "Multi-split climate control is already set up.",
-                "file_missing": (
-                    "multisplit.yaml was not found in the configuration directory."
-                ),
             },
-            "error": {"invalid_config": "{problems}"},
+            "error": {
+                "invalid_config": "{problems}",
+                "invalid_answer": "{problems}",
+                "required": "This one has no default, so it has to be answered.",
+            },
         },
         "options": {
             "step": {
                 "init": {
-                    "title": "Reconfigure",
+                    "title": "Multi-split climate control",
+                    "menu_options": {
+                        "essentials": "Sensors",
+                        "rooms": "Rooms",
+                        "groups": "Outdoor units",
+                        "advanced": "Advanced",
+                    },
+                },
+                "essentials": essentials_form,
+                "rooms": {
+                    "title": "Rooms",
+                    "menu_options": {"edit_room": "Change a room", "add_room": "Add a room"},
+                },
+                "groups": {
+                    "title": "Outdoor units",
+                    "menu_options": {
+                        "edit_group": "Change an outdoor unit",
+                        "add_group": "Add an outdoor unit",
+                    },
+                },
+                "edit_room": {"title": "Which room?", "data": {"which": "Room"}},
+                "edit_group": {"title": "Which outdoor unit?", "data": {"which": "Outdoor unit"}},
+                "add_room": room_form,
+                "add_group": group_form,
+                "advanced": {
+                    "title": "Advanced",
                     "description": (
-                        "Pick a section to change. Answers are written back to "
-                        "questionnaire.yaml, multisplit.yaml is regenerated, and the "
-                        "controller restarts."
+                        "Every one of these ships with a default. Clearing a "
+                        "field puts it back to the default, so a later release "
+                        "that improves it reaches this installation."
                     ),
                     "data": {"section": "Section"},
                 },
-                "edit": {
+                "tune": {
                     "title": "{section}",
                     "description": (
-                        "Leave a field as it is to keep the current answer. "
-                        "Curves and lists are edited as YAML."
+                        "Clear a field to go back to the shipped default. "
+                        "Curves and pairs are still edited as YAML."
                     ),
                     "data": labels,
                     "data_description": descriptions,
@@ -359,12 +451,21 @@ def render_translations(questionnaire: dict) -> dict:
                 "invalid_answer": "{problems}",
                 "invalid_config": "{problems}",
             },
-            "abort": {
-                "questionnaire_missing": (
-                    "questionnaire.yaml was not found in the configuration directory, "
-                    "so there is nothing to reconfigure. Copy it there, or edit "
-                    "multisplit.yaml by hand and call multisplit.reload."
-                )
+        },
+        "services": {
+            "export_config": {
+                "name": "Export configuration",
+                "description": (
+                    "Return the live configuration as commented YAML, to keep "
+                    "in version control or to set up another installation."
+                ),
+            },
+            "import_config": {
+                "name": "Import configuration",
+                "description": (
+                    "Replace the configuration with multisplit.yaml or "
+                    "questionnaire.yaml from the configuration directory."
+                ),
             },
         },
     }

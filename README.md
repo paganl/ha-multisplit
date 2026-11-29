@@ -73,13 +73,18 @@ directory and restart.
 
 ### Then
 
-1. Copy `questionnaire.yaml` and `multisplit.yaml` into your Home Assistant
-   configuration directory, next to `configuration.yaml`. The copies here are
-   a worked example — five rooms across two outdoor units — not anyone's
-   deployment. Replace the rooms, entities and answers with your own.
-2. Add the integration: Settings → Devices & services → Add integration →
-   Multi-split climate control. There is nothing to fill in — it reads
-   `multisplit.yaml`.
+1. Add the integration: Settings → Devices & services → Add integration →
+   Multi-split climate control. It asks four things: the outdoor temperature
+   sensor, a solar-export sensor if you have one, your outdoor units, and
+   your rooms. Everything else ships with a default, and the defaults have
+   run a real installation — change them later under **Advanced**, where
+   each one carries the reasoning for the number.
+2. To start from a configuration you already have, put `multisplit.yaml` or
+   `questionnaire.yaml` in the configuration directory before step 1 and
+   setup offers to use it. It is read once and **never written**. The
+   `multisplit.export_config` service renders the live configuration back
+   out as commented YAML — for version control, or to set up a second
+   installation.
 3. It starts in **shadow mode**: the plan is computed and published, but no
    unit is commanded. Leave it there until you have compared what it would
    have done against what your existing automations actually did.
