@@ -231,6 +231,18 @@ sections:
         type: records
         target: groups
         key_field: key
+        # The form the config flow builds for one entry. Here rather than in
+        # Python so the questions and the fields that answer them stay in one
+        # file -- the whole point of the questionnaire.
+        fields:
+          - name: key
+            label: Key
+            type: slug
+            help: A short name used in entity ids. Lower case, no spaces.
+          - name: name
+            label: Name
+            type: text
+            help: What to call this outdoor unit in the UI.
         answer:
           # MXZ-2F53VF5: heating 1.0–7.0 kW, cooling 1.1–5.6 kW. A low minimum,
           # so a single room on this unit can run gently.
@@ -271,6 +283,51 @@ sections:
         type: records
         target: rooms
         key_field: key
+        fields:
+          - name: key
+            label: Key
+            type: slug
+            help: A short name used in entity ids. Lower case, no spaces.
+          - name: name
+            label: Name
+            type: text
+            help: What to call this room in the UI.
+          - name: group
+            label: Outdoor unit
+            type: group
+            help: Which outdoor unit serves this room.
+          - name: climate_entity
+            label: Indoor unit
+            type: entity
+            domain: climate
+            help: The climate entity this room's unit is controlled through.
+          - name: temperature_sensors
+            label: Room temperature
+            type: entity
+            domain: sensor
+            multiple: true
+            optional: true
+            help: >-
+              In preference order; the first reading that is not stale wins.
+              Leave empty to fall back to the indoor unit's own sensor, which
+              sits in the return air path and reads warm while heating.
+          - name: lockout_sensor
+            label: Window or door sensor
+            type: entity
+            domain: binary_sensor
+            optional: true
+            help: >-
+              On while a window or door in the room is open. While it is on
+              the room stands aside. Point it at the unit's own "Window
+              lockout" entity where there is one.
+          - name: owner
+            label: Schedule owner
+            type: text
+            optional: true
+            help: >-
+              A Home Assistant user, by name or id, who may edit this room's
+              schedule besides admins. Several, comma separated, for a shared
+              room. Empty means admins only.
         answer:
           - key: living_room
             name: Living Room

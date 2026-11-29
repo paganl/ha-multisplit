@@ -368,3 +368,136 @@ def render_translations(questionnaire: dict) -> dict:
             },
         },
     }
+
+
+# --------------------------------------------------------------------------
+# Spec and answers
+# --------------------------------------------------------------------------
+#
+# The authored `questionnaire.yaml` carries both the questions and one
+# installation's answers. What ships inside the integration is a *spec*: the
+# same questions with the answers folded into defaults, and no site's values
+# in it.
+#
+# At runtime the entry stores only the answers that differ from those
+# defaults. Two things follow. A release that improves a default improves it
+# for everyone who never overrode it. And a value nobody has ever measured
+# stays visibly unmeasured, instead of being frozen into every installation
+# the first time someone opens the form.
+
+#: Answers that are meaningless anywhere but the installation they came from.
+#: These never become defaults, however they were answered.
+SITE_SPECIFIC = ("entity", "records")
+
+#: Keys the spec drops: the authored answer, and the authoring-time fallback
+#: that `default` now carries.
+_NOT_IN_SPEC = ("answer", "assume")
+
+
+def spec_from(questionnaire: dict) -> dict:
+    """The shipped spec: the questions, with answers folded into defaults.
+
+    `measured` records where a default came from. An answer is a number
+    somebody took off a real installation; an `assume` is a guess that has
+    merely not caused trouble yet. The generated configuration says which is
+    which, and it should go on saying it.
+    """
+    sections = []
+    for section in questionnaire["sections"]:
+        questions = []
+        for question in section["questions"]:
+            out = {k: v for k, v in question.items() if k not in _NOT_IN_SPEC}
+            answer = question.get("answer")
+            if question.get("type") in SITE_SPECIFIC:
+                pass  # no default: it has to be answered here
+            elif answer is not None:
+                out["default"] = answer
+                out["measured"] = True
+            elif "assume" in question:
+                out["default"] = question["assume"]
+                out["measured"] = False
+            questions.append(out)
+        sections.append({**section, "questions": questions})
+    return {"version": questionnaire.get("version", 1), "sections": sections}
+
+
+def questions_of(spec: dict) -> dict[str, dict]:
+    """Every question in the spec, by id."""
+    return {
+        question["id"]: question
+        for section in spec["sections"]
+        for question in section["questions"]
+    }
+
+
+def questionnaire_from(spec: dict, answers: dict) -> dict:
+    """Spec plus stored answers, in the shape `build` and `generate` expect.
+
+    A stored answer wins. Failing that a measured default is used as though
+    it had been answered, because it was -- just not here. An unmeasured
+    default becomes an `assume`, so the generated file goes on marking it
+    UNMEASURED until somebody measures it.
+    """
+    sections = []
+    for section in spec["sections"]:
+        questions = []
+        for question in section["questions"]:
+            out = {k: v for k, v in question.items() if k not in ("default", "measured")}
+            if question["id"] in answers:
+                out["answer"] = answers[question["id"]]
+            elif question.get("measured"):
+                out["answer"] = question["default"]
+            elif "default" in question:
+                out["assume"] = question["default"]
+            questions.append(out)
+        sections.append({**section, "questions": questions})
+    return {"version": spec.get("version", 1), "sections": sections}
+
+
+def answers_from_questionnaire(raw: dict) -> dict:
+    """The answers out of an authored questionnaire file."""
+    return {
+        question["id"]: question["answer"]
+        for section in raw["sections"]
+        for question in section["questions"]
+        if question.get("answer") is not None
+    }
+
+
+def from_config(question: dict, value: Any) -> Any:
+    """The inverse of `to_config`: a configuration value as an answer."""
+    if question.get("type") != "records":
+        return value
+    field = question["key_field"]
+    return [{field: key, **record} for key, record in value.items()]
+
+
+_MISSING = object()
+
+
+def _at(config: dict, path: str) -> Any:
+    node: Any = config
+    for part in path.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return _MISSING
+        node = node[part]
+    return node
+
+
+def answers_from_config(spec: dict, config: dict) -> dict:
+    """Read answers back out of a generated configuration file.
+
+    This is the import path. A value that already equals the shipped default
+    is left out, so importing a file written against these defaults stores
+    nothing and keeps following them.
+    """
+    answers: dict = {}
+    for question in questions_of(spec).values():
+        value = _at(config, question["target"])
+        if value is _MISSING:
+            continue
+        answer = from_config(question, value)
+        if question.get("default") == answer:
+            continue
+        answers[question["id"]] = answer
+    return answers

@@ -24,10 +24,20 @@ QUESTIONNAIRE = ROOT / "questionnaire.yaml"
 OUTPUT = ROOT / "multisplit.yaml"
 TRANSLATIONS = ROOT / "custom_components" / "multisplit" / "translations" / "en.json"
 STRINGS = ROOT / "custom_components" / "multisplit" / "strings.json"
+#: The questions as the integration ships them: no installation's answers,
+#: only defaults. This is what the config flow is built from at runtime.
+SPEC = ROOT / "custom_components" / "multisplit" / "spec.yaml"
 
 sys.path.insert(0, str(ROOT / "custom_components" / "multisplit"))
 
-from generate import AnswerError, generate, render_translations, validate, wrap  # noqa: E402
+from generate import (  # noqa: E402
+    AnswerError,
+    generate,
+    render_translations,
+    spec_from,
+    validate,
+    wrap,
+)
 
 
 def prompt(question: dict):
@@ -94,12 +104,25 @@ def main() -> int:
         return 1
 
     translations = json.dumps(render_translations(questionnaire), indent=2, ensure_ascii=False) + "\n"
+    spec = (
+        "# The questions as the integration ships them. Generated from\n"
+        "# questionnaire.yaml -- do not edit. No installation's answers are in\n"
+        "# here; each question carries the default it ships with, and whether\n"
+        "# that default was measured somewhere or merely assumed.\n"
+        "#\n"
+        "#   python3 tools/build_config.py\n"
+        + yaml.safe_dump(spec_from(questionnaire), sort_keys=False, allow_unicode=True)
+    )
 
     if args.check:
         current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         stale = [
             path.name
-            for path, wanted in ((TRANSLATIONS, translations), (STRINGS, translations))
+            for path, wanted in (
+                (TRANSLATIONS, translations),
+                (STRINGS, translations),
+                (SPEC, spec),
+            )
             if not path.exists() or path.read_text(encoding="utf-8") != wanted
         ]
         if stale:
@@ -127,7 +150,8 @@ def main() -> int:
         TRANSLATIONS.parent.mkdir(parents=True, exist_ok=True)
         TRANSLATIONS.write_text(translations, encoding="utf-8")
         STRINGS.write_text(translations, encoding="utf-8")
-        print(f"wrote {OUTPUT.name}, {TRANSLATIONS.name}, {STRINGS.name}")
+        SPEC.write_text(spec, encoding="utf-8")
+        print(f"wrote {OUTPUT.name}, {TRANSLATIONS.name}, {STRINGS.name}, {SPEC.name}")
 
     rooms = ", ".join(f"{g.name}: {len(config.rooms_in(g.key))} rooms" for g in config.groups)
     print(f"{len(config.rooms)} rooms across {len(config.groups)} groups ({rooms})")
