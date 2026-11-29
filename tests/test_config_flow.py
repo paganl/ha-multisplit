@@ -286,3 +286,83 @@ async def test_the_shipped_translations_are_not_rewritten(hass: HomeAssistant) -
         )
 
     assert translations.read_bytes() == before
+
+
+# -- upgrading an installation that is already running ---------------------
+
+
+async def test_a_v1_entry_imports_what_it_is_already_running_on(
+    hass: HomeAssistant,
+) -> None:
+    """The upgrade path, and the one that touches a working installation.
+
+    A 0.7 entry stored nothing: the file in the configuration directory was
+    the configuration. Migration has to find it and import it, with no
+    questions asked.
+    """
+    from custom_components.multisplit import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=1, data={}, options={})
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.multisplit.import_from_disk",
+        return_value=(_answers(), "multisplit.yaml"),
+    ):
+        assert await async_migrate_entry(hass, entry) is True
+
+    assert entry.version == 2
+    assert entry.options[configuration.ANSWERS] == _answers()
+
+
+async def test_migration_refuses_rather_than_starting_empty(
+    hass: HomeAssistant,
+) -> None:
+    """With the file gone there is nothing to import. Failing the migration
+    leaves the entry alone and says so; silently coming up with no rooms
+    would stop a house heating without anyone noticing."""
+    from custom_components.multisplit import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=1, data={}, options={})
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.multisplit.import_from_disk", return_value=({}, None)
+    ):
+        assert await async_migrate_entry(hass, entry) is False
+
+    assert entry.version == 1
+    assert configuration.ANSWERS not in (entry.options or {})
+
+
+async def test_an_already_migrated_entry_is_left_alone(hass: HomeAssistant) -> None:
+    from custom_components.multisplit import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=2, data={}, options={configuration.ANSWERS: _answers()}
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry) is True
+    assert entry.options[configuration.ANSWERS] == _answers()
+
+
+# -- what the answers actually build ---------------------------------------
+
+
+def test_the_stored_answers_build_a_working_configuration(spec) -> None:
+    """Four answers and the shipped defaults have to produce a configuration
+    the real loader accepts -- that is the whole claim of this change."""
+    config = configuration.build(spec, _answers())
+    assert [room.key for room in config.rooms] == ["office"]
+    assert [group.key for group in config.groups] == ["a"]
+    assert config.operation.tick.total_seconds() > 0
+
+
+def test_export_renders_what_import_reads_back(spec) -> None:
+    """Round trip through the file format: export, import, same answers."""
+    import yaml as _yaml
+
+    from custom_components.multisplit.generate import answers_from_config
+
+    text = configuration.render(spec, _answers())
+    assert answers_from_config(spec, _yaml.safe_load(text)) == _answers()
