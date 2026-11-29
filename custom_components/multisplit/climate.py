@@ -49,10 +49,21 @@ async def async_setup_entry(
     async_add_entities(RoomClimate(coordinator, room.key) for room in coordinator.config.rooms)
 
 
+#: Home Assistant 2026.11 renamed the climate temperature members with a
+#: `native_` prefix and deprecated the old ones, removing them in 2027.11.
+#: hacs.json still admits 2026.10 and earlier, so both forms have to be
+#: possible -- but never at the same time, because *defining* a deprecated
+#: member is itself what logs the warning. Hence the swap below the class
+#: rather than two sets of properties.
+#:
+#: Not renamed, and so not touched here: min_temp, max_temp and
+#: target_temperature_step, which were always in the native unit.
+NATIVE_TEMPERATURE = hasattr(ClimateEntity, "native_temperature_unit")
+
+
 class RoomClimate(MultisplitRoomEntity, ClimateEntity):
     """A room's comfort intent, not a unit's control panel."""
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.AUTO, HVACMode.OFF]
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
@@ -86,12 +97,12 @@ class RoomClimate(MultisplitRoomEntity, ClimateEntity):
     # -- what it reads -------------------------------------------------
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         measurement = self.coordinator.measurement_for(self._room)
         return measurement.temperature if measurement else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         plan = self.coordinator.data
         if self.coordinator.is_idle_excluded(self._room) or plan is None:
             override = self.coordinator.overrides.get(self._room)
@@ -194,3 +205,14 @@ class RoomClimate(MultisplitRoomEntity, ClimateEntity):
 
     async def async_turn_on(self) -> None:
         await self.coordinator.async_include(self._room)
+
+
+if NATIVE_TEMPERATURE:
+    RoomClimate._attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+else:  # pragma: no cover - exercised on Home Assistant before 2026.11
+    # The pre-2026.11 names, under which core reads exactly the same values.
+    # Assigned here rather than written in the class body so that on 2026.11
+    # and later the deprecated members simply do not exist.
+    RoomClimate._attr_temperature_unit = UnitOfTemperature.CELSIUS
+    RoomClimate.current_temperature = RoomClimate.native_current_temperature
+    RoomClimate.target_temperature = RoomClimate.native_target_temperature

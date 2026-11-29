@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.1 — 2026-11-29
+
+**Fixed**
+
+- **The climate entity used the temperature members deprecated in Home
+  Assistant 2026.11**, logging three warnings per room at startup and due to
+  stop working in 2027.11. It now provides `native_current_temperature`,
+  `native_target_temperature` and `_attr_native_temperature_unit`.
+
+  The old names are still provided on Home Assistant before 2026.11, where
+  core reads nothing else, but never alongside the new ones: *defining* a
+  deprecated member is what logs the warning, whether or not anything reads
+  it. So the two sets are swapped at import, not both written out.
+
+  `min_temp`, `max_temp` and `target_temperature_step` were **not** renamed
+  and are unchanged — they were always in the native unit.
+
+  Verified against both 2026.10.4 and 2026.11.3: the right members on each,
+  and no deprecation logged on 2026.11.
+
+**Tests**
+
+- `tests/test_climate.py` asserts the two forms are never both present, so
+  the day CI moves to a newer core the wrong combination fails there rather
+  than in somebody's log. The integration CI job now runs the whole suite
+  rather than named files.
+
 ## 0.8.0 — 2026-11-29
 
 The configuration moves into Home Assistant. Setup is now a guided flow, and
