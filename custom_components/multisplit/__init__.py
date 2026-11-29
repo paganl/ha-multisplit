@@ -131,10 +131,6 @@ SET_SCHEDULE_SCHEMA = vol.Schema(
 EXPLAIN_SCHEMA = vol.Schema({vol.Optional(ATTR_ROOM): cv.string})
 
 
-def _config_path(hass: HomeAssistant) -> Path:
-    return Path(hass.config.path(CONFIG_FILE))
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Read the configuration, start the coordinator, publish the entities."""
     spec = await hass.async_add_executor_job(load_spec)
