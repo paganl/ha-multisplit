@@ -622,7 +622,7 @@ def load(raw: object) -> SystemConfig:
             if lockout_sensor is None:
                 reader.fail(where, "'lockout_grace' is set but there is no 'lockout_sensor' for it to apply to")
 
-        # One owner or several: `owner: Erin`, or `owner: [Paul, Anna]` for a
+        # One owner or several: `owner: Alex`, or `owner: [Alex, Sam]` for a
         # shared room.
         owner = body.get("owner")
         names = [owner] if isinstance(owner, str) else owner

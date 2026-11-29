@@ -75,8 +75,8 @@ def everyone_at(temperature, **overrides):
 
 def test_the_configuration_describes_the_real_house():
     assert CONFIG.outdoor_sensor == "sensor.openweathermap_temperature"
-    assert [r.key for r in CONFIG.rooms_in("a")] == ["living_room", "ischa"]
-    assert [r.key for r in CONFIG.rooms_in("b")] == ["bedroom", "erin", "office"]
+    assert [r.key for r in CONFIG.rooms_in("a")] == ["living_room", "bedroom_2"]
+    assert [r.key for r in CONFIG.rooms_in("b")] == ["bedroom", "bedroom_3", "office"]
 
 
 def test_only_the_living_room_has_a_dedicated_sensor():
@@ -205,7 +205,7 @@ def test_a_room_resumes_half_a_degree_below_target():
 
 def test_the_two_groups_decide_independently():
     result = run(
-        {"living_room": 24.0, "ischa": 23.5, "bedroom": 18.0, "erin": 18.5, "office": 19.0},
+        {"living_room": 24.0, "bedroom_2": 23.5, "bedroom": 18.0, "bedroom_3": 18.5, "office": 19.0},
         {r.key: (21.0 if r.group == "a" else 20.0) for r in CONFIG.rooms},
         outdoor=23.0,
     )
@@ -216,7 +216,7 @@ def test_the_two_groups_decide_independently():
 def test_group_b_contention_names_the_losing_room():
     """Three rooms on one outdoor unit is where arbitration earns its keep."""
     result = run(
-        everyone_at(20.0, bedroom=23.0, erin=18.0, office=18.5),
+        everyone_at(20.0, bedroom=23.0, bedroom_3=18.0, office=18.5),
         {r.key: 20.0 for r in CONFIG.rooms},
         outdoor=10.0,
     )

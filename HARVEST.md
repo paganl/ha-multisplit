@@ -63,8 +63,8 @@ unless a room genuinely matters more than the others.
 | Office|climate.mitsubishi_ac_office_mitsubishi_ac_office_climate | |B| 1.0 | |
 | Living Room| climate.mitsubishi_ac_livingroom_mitsubishi_ac_livingroom_climate|sensor.average_living_room_temperature | A| 1.0 | |
 | Bedroom|climate.mitsubishi_ac_bedroom_mitsubishi_ac_bedroom_climate | | B| 1.0 | |
-| Erin's Bedroom| climate.mitsubishi_ac_erin_mitsubishi_ac_erin_climate| | B| 1.0 | |
-| Ischa's Bedroom| climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat| |A | 1.0 | |
+| Bedroom 3| climate.mitsubishi_ac_bedroom_3_mitsubishi_ac_bedroom_3_climate| | B| 1.0 | |
+| Bedroom 2| climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat| |A | 1.0 | |
 
 Where a room has more than one candidate sensor, list them in preference
 order — `measurement.py` takes the first one that isn't stale.
@@ -79,7 +79,7 @@ order — `measurement.py` takes the first one that isn't stale.
 >    inherits that bias. Worth checking whether a room sensor exists under
 >    another name before accepting the fallback.
 > 2. **Still open, and left exactly as given.**
->    `climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat` ends in
+>    `climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat` ends in
 >    `climat`, where the other four end in `climate`. Not corrected, because
 >    guessing at an entity id is how a room silently stops being controlled:
 >    if the truncated form is the real one, "fixing" it breaks that room and
@@ -117,8 +117,8 @@ lists the entities that were selected when it was set up.
 
 | Outdoor unit | Helper entity today | Rooms on it |
 | --- | --- | --- |
-| Group A | `input_select.group_a_hvac_mode` |LivingRoom,Ischa's Bedroom|
-| Group B | `input_select.group_b_hvac_mode` |Bedroom,Erin's Bedroom,Office |
+| Group A | `input_select.group_a_hvac_mode` |LivingRoom,Bedroom 2|
+| Group B | `input_select.group_b_hvac_mode` |Bedroom,Bedroom 3,Office |
 
 Also worth recording while you are in there:
 

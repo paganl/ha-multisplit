@@ -1,13 +1,13 @@
 substitutions:
-  device_name: mitsubishi-ac-erin
-  friendly_name: "mitsubishi-ac-erin"
-  room_label: Erin's bedroom
+  device_name: mitsubishi-ac-bedroom-3
+  friendly_name: "mitsubishi-ac-bedroom-3"
+  room_label: Bedroom 3's bedroom
   restart_button_name: "Erins AC Restart"
 
   remote_temp_sensor: sensor.erinbedroomtemp
 
   # HA binary sensor group: on/open = a window or door in this room is open.
-  ac_lockout_sensor: binary_sensor.ac_lockout_erin_bedroom
+  ac_lockout_sensor: binary_sensor.ac_lockout_bedroom_3
   ac_lockout_delay: 2min
 
   hp_rx_pin: GPIO26
@@ -43,12 +43,12 @@ ota:
 
 api:
   encryption:
-    key: !secret mitsubishi_ac_erin_api_key
+    key: !secret mitsubishi_ac_bedroom_3_api_key
 
 wifi:
   ap:
     ssid: "${friendly_name} Fallback"
-    password: !secret mitsubishi_ac_erin_ap_password
+    password: !secret mitsubishi_ac_bedroom_3_ap_password
 
 climate:
   - id: !extend hp

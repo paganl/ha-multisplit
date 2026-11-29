@@ -137,7 +137,7 @@ def collect(
                     # below target looked dead and was never heated. Field
                     # telemetry, 29-30 Oct: return-air readings flagged stale
                     # 19-90% of the time, a value present every time, and
-                    # Bedroom and Erin left at 19° and 18.5° for hours. A unit
+                    # Two rooms left at 19° and 18.5° for hours. A unit
                     # that drops off goes unavailable, which is still refused.
                     stale = state.state in _UNUSABLE
                     measurement = RoomMeasurement(

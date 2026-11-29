@@ -74,7 +74,9 @@ directory and restart.
 ### Then
 
 1. Copy `questionnaire.yaml` and `multisplit.yaml` into your Home Assistant
-   configuration directory, next to `configuration.yaml`.
+   configuration directory, next to `configuration.yaml`. The copies here are
+   a worked example — five rooms across two outdoor units — not anyone's
+   deployment. Replace the rooms, entities and answers with your own.
 2. Add the integration: Settings → Devices & services → Add integration →
    Multi-split climate control. There is nothing to fill in — it reads
    `multisplit.yaml`.
@@ -144,11 +146,11 @@ return-air reading. That reading runs 3–5° warm while heating, so the room
 stops early.
 
 A plain template sensor that copies another entity's value, for example
-`{{ state_attr('climate.jane_s_bedroom', 'current_temperature') }}` from
+`{{ state_attr('climate.sam_s_bedroom', 'current_temperature') }}` from
 an Evohome zone, writes state **only when the value changes**. Its
 `last_reported` stops moving whenever the room holds steady. Field telemetry
-(1–3 Nov 2026): susan , jane and the office were on return air 34–57% of the
-time, each fallback starting 30 min after the TRV value last changed. jane
+(1–3 Nov 2026): susan , sam and the office were on return air 34–57% of the
+time, each fallback starting 30 min after the TRV value last changed. sam
 stopped heating five times at 19.7–20.7° against a 21.5° cut-off. The source
 `climate.*` entity itself is rewritten on every poll; only the template loses
 that.
@@ -208,7 +210,7 @@ install and no resource to add:
 
 ```yaml
 type: custom:multisplit-schedule-card
-# entities: [climate.jane_s_bedroom]   # optional; every room when left out
+# entities: [climate.sam_s_bedroom]   # optional; every room when left out
 ```
 
 <img src="docs/images/schedule-card.png" alt="The schedule card for the living room: a line per day, Monday to Sunday, with marks at 18°, 20°, 21.5° and 22°, coloured from slate for setbacks to amber for comfort" width="460">
@@ -236,12 +238,12 @@ in Home Assistant, Configure → *Outdoor units and rooms* — as a Home Assista
 user name or id, or a list for a shared room:
 
 ```yaml
-- key: jane
+- key: sam
   # …
-  owner: jane
+  owner: sam
 - key: bedroom
   # …
-  owner: [Paul, Jane]
+  owner: [Alex, Sam]
 ```
 
 **Guardrails.** Every mark must sit inside the room's `min_target` and
@@ -279,7 +281,7 @@ presence automation, a voice assistant or any thermostat card:
 ```yaml
 action: climate.set_preset_mode
 target:
-  entity_id: climate.jane
+  entity_id: climate.sam
 data:
   preset_mode: away
 ```
@@ -300,7 +302,7 @@ backups. The `multisplit.set_schedule` service does the same as the card:
 ```yaml
 action: multisplit.set_schedule
 data:
-  room: jane
+  room: sam
   days: [mon, tue, wed, thu, fri]
   marks:
     - { at: "06:30", temperature: 19.5 }
@@ -313,9 +315,8 @@ data:
 
 Heat is cheapest to make when it is the house's own surplus, and the building
 stores it: a room heated to the top of its band in the afternoon needs less
-from the grid in the evening. In the Netherlands this matters more from
-1 January 2027, when net metering (*salderingsregeling*) ends and exported
-power is worth far less than imported.
+from the grid in the evening. It matters more wherever net metering is being
+withdrawn, since exported power is then worth far less than imported.
 
 ```yaml
 energy:

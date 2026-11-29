@@ -1,6 +1,6 @@
 """Suggesting the id someone meant to type.
 
-Prompted by a live instance: `climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat`
+Prompted by a live instance: `climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat`
 was configured and does not exist, where every other room's entity ends in
 `climate`. One character, and the room silently never gets a temperature.
 """
@@ -9,9 +9,9 @@ from core.naming import closest, describe_missing
 
 REAL = [
     "climate.mitsubishi_ac_livingroom_mitsubishi_ac_livingroom_climate",
-    "climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climate",
+    "climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climate",
     "climate.mitsubishi_ac_bedroom_mitsubishi_ac_bedroom_climate",
-    "climate.mitsubishi_ac_erin_mitsubishi_ac_erin_climate",
+    "climate.mitsubishi_ac_bedroom_3_mitsubishi_ac_bedroom_3_climate",
     "climate.mitsubishi_ac_office_mitsubishi_ac_office_climate",
     "sensor.average_living_room_temperature",
     "sensor.openweathermap_temperature",
@@ -21,8 +21,8 @@ REAL = [
 def test_it_finds_the_truncated_entity_id():
     """The actual case from the log."""
     assert (
-        closest("climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat", REAL)
-        == "climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climate"
+        closest("climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat", REAL)
+        == "climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climate"
     )
 
 
@@ -37,7 +37,7 @@ def test_it_stays_quiet_when_nothing_is_close():
 
 
 def test_it_does_not_suggest_a_different_room():
-    """`erin` and `office` are both real; neither is a correction for the other."""
+    """`bedroom_3` and `office` are both real; neither is a correction for the other."""
     suggestion = closest("climate.mitsubishi_ac_attic_mitsubishi_ac_attic_climate", REAL)
     assert suggestion is None, f"should not have offered {suggestion}"
 
@@ -49,7 +49,7 @@ def test_it_handles_an_empty_state_machine():
 def test_descriptions_carry_the_suggestion_only_when_there_is_one():
     lines = describe_missing(
         [
-            "climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat",
+            "climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat",
             "climate.conservatory_underfloor",
         ],
         REAL,
@@ -68,7 +68,7 @@ def test_descriptions_are_bare_when_the_state_machine_is_empty():
     """
     missing = [
         "climate.mitsubishi_ac_livingroom_mitsubishi_ac_livingroom_climate",
-        "climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climat",
+        "climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climat",
     ]
     assert describe_missing(missing, []) == missing
     assert all("did you mean" not in line for line in describe_missing(missing, []))

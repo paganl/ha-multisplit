@@ -147,15 +147,15 @@ def test_an_override_is_held_to_the_same_range():
 @pytest.mark.parametrize(
     "owner,user_id,user_name,is_admin,allowed",
     [
-        ("Erin", "u1", "Erin", False, True),  # the owner, by name
-        ("erin", "u1", "Erin", False, True),  # names are not case-sensitive
+        ("Jo", "u1", "Jo", False, True),  # the owner, by name
+        ("jo", "u1", "Jo", False, True),  # names are not case-sensitive
         ("u1", "u1", "Someone", False, True),  # the owner, by user id
-        ("Erin", "u2", "Ischa", False, False),  # someone else's room
-        ("Erin", "u3", "Paul", True, True),  # admins edit every room
-        (None, "u2", "Ischa", False, False),  # no owner: admins only
-        (["Paul", "Anna"], "u4", "Anna", False, True),  # a shared room, either owner
-        (["Paul", "Anna"], "u2", "Ischa", False, False),  # but nobody else
-        ((), "u2", "Ischa", False, False),  # an empty list is admins only
+        ("Jo", "u2", "Kim", False, False),  # someone else's room
+        ("Jo", "u3", "Alex", True, True),  # admins edit every room
+        (None, "u2", "Kim", False, False),  # no owner: admins only
+        (["Alex", "Sam"], "u4", "Sam", False, True),  # a shared room, either owner
+        (["Alex", "Sam"], "u2", "Kim", False, False),  # but nobody else
+        ((), "u2", "Kim", False, False),  # an empty list is admins only
         (None, None, None, False, True),  # Home Assistant itself
     ],
 )
@@ -167,8 +167,8 @@ def test_owners_are_listed_for_the_refusal_message():
     from core.schedule import who_may_edit
 
     assert who_may_edit([]) == "an administrator"
-    assert who_may_edit(["Erin"]) == "Erin or an administrator"
-    assert who_may_edit(["Paul", "Anna"]) == "Paul, Anna or an administrator"
+    assert who_may_edit(["Jo"]) == "Jo or an administrator"
+    assert who_may_edit(["Alex", "Sam"]) == "Alex, Sam or an administrator"
 
 
 def test_marks_sort_themselves():
@@ -243,17 +243,17 @@ def test_a_band_already_wider_than_the_range_is_kept():
 
 def _warm_room(target, band, source):
     """A warm afternoon, cooling permitted, a room at 23°."""
-    intent = RoomIntent("erin", target, band=band_for(source, target, band, 26.0), source=source)
+    intent = RoomIntent("jo", target, band=band_for(source, target, band, 26.0), source=source)
     return plan(
         rooms=[
             RoomConfig(
-                "erin",
+                "jo",
                 "a",
                 ParticipationPolicy(Curve.constant(0.3), Curve.constant(1200.0)),
             )
         ],
-        measurements={"erin": RoomMeasurement("erin", 23.0)},
-        intents={"erin": intent},
+        measurements={"jo": RoomMeasurement("jo", 23.0)},
+        intents={"jo": intent},
         constraints={"a": Constraints(setpoint_range=(16.0, 26.0))},
         runtime={},
         group_state={"a": GroupState("a")},
@@ -266,10 +266,10 @@ def test_an_empty_house_on_a_warm_day_is_not_cooled():
     """Field telemetry, 29 Oct: away made every room above 18° want cool,
     held back only by the outdoor lockout."""
     away = _warm_room(16.0, 2.0, "away")
-    assert away.room("erin").wants is None
-    assert away.room("erin").mode is None
+    assert away.room("jo").wants is None
+    assert away.room("jo").mode is None
 
 
 def test_the_same_room_at_home_is_still_cooled():
     home = _warm_room(20.0, 2.0, "schedule")
-    assert home.room("erin").wants == COOL
+    assert home.room("jo").wants == COOL

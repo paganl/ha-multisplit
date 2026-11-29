@@ -82,7 +82,7 @@ set_schedule:
     room:
       name: Room
       required: true
-      example: erin
+      example: bedroom_3
       selector:
         text:
     days:
@@ -114,7 +114,7 @@ set_away:
     room:
       name: Rooms
       description: One room's key or a list of them. Leave empty for the whole house.
-      example: erin
+      example: bedroom_3
       selector:
         text:
           multiple: true

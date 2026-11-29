@@ -1,6 +1,6 @@
 # Multi-split room temperatures from Evohome
 #
-# Room temperatures from the Evohome zones, for Erin, Ischa and the office.
+# Room temperatures from the Evohome zones, for Bedroom 3, Bedroom 2 and the office.
 # The bedroom uses its BME680 directly and the living room
 # sensor.average_living_room_temperature, so neither is built here.
 # These feed two things:
@@ -37,8 +37,8 @@ template:
         minutes: "/5"
       - trigger: state
         entity_id:
-          - climate.erin_s_bedroom
-          - climate.ischa_s_bedroom_temp_ischa_s_room
+          - climate.bedroom_3
+          - climate.bedroom_2_temp
           - climate.office_office
         attribute: current_temperature
       - trigger: homeassistant
@@ -49,40 +49,40 @@ template:
     variables:
       max_age_s: 1800
       zones:
-        erin: climate.erin_s_bedroom
-        ischa: climate.ischa_s_bedroom_temp_ischa_s_room
+        bedroom_3: climate.bedroom_3
+        bedroom_2: climate.bedroom_2_temp
         office: climate.office_office
 
     sensor:
       - unique_id: 03c6449d-e21f-464b-bb07-c64a3f0d6f7e
         default_entity_id: sensor.erinbedroomtemp
-        name: Erin Bedroom Temperature
+        name: Bedroom 3 Bedroom Temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: °C
-        state: "{{ state_attr(zones.erin, 'current_temperature') }}"
+        state: "{{ state_attr(zones.bedroom_3, 'current_temperature') }}"
         availability: >
-          {% set z = states[zones.erin] %}
+          {% set z = states[zones.bedroom_3] %}
           {{ z is not none
              and z.attributes.current_temperature is number
              and (now() - z.last_reported).total_seconds() < max_age_s }}
         attributes:
-          source: "{{ zones.erin }}"
+          source: "{{ zones.bedroom_3 }}"
 
       - unique_id: ed6b955d-1888-4247-9f73-63c8e3922205
         default_entity_id: sensor.escha_current_temp
-        name: Ischa Current Temperature
+        name: Bedroom 2 Current Temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: °C
-        state: "{{ state_attr(zones.ischa, 'current_temperature') }}"
+        state: "{{ state_attr(zones.bedroom_2, 'current_temperature') }}"
         availability: >
-          {% set z = states[zones.ischa] %}
+          {% set z = states[zones.bedroom_2] %}
           {{ z is not none
              and z.attributes.current_temperature is number
              and (now() - z.last_reported).total_seconds() < max_age_s }}
         attributes:
-          source: "{{ zones.ischa }}"
+          source: "{{ zones.bedroom_2 }}"
 
       - unique_id: 30b27757-8b86-40ad-913e-a395cb8d54a8
         default_entity_id: sensor.office_current_temp

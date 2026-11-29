@@ -10,7 +10,7 @@ esphome:
 esp32:
   board: esp32dev
   framework:
-    # A room file can override this (erin runs esp-idf).
+    # A room file can override this (bedroom_3 runs esp-idf).
     type: arduino
     advanced:
       minimum_chip_revision: "3.1"

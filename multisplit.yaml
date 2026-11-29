@@ -164,7 +164,7 @@ groups:
 # -- it measures the unit, not the room, so every threshold inherits that
 # bias. Optional per room: `owner`, the Home Assistant user (name or id)
 # who may edit the room's schedule besides admins, or a list of them for a
-# shared room (`owner: [Paul, Anna]`) -- without one, only admins can; and
+# shared room (`owner: [Alex, Sam]`) -- without one, only admins can; and
 # `min_target` / `max_target`, the range every target for the room must
 # sit in, schedule and thermostat alike -- without them, the group's
 # setpoint range. Also optional: `lockout_sensor`, a binary sensor that is
@@ -181,24 +181,24 @@ rooms:
     climate_entity: climate.mitsubishi_ac_livingroom_mitsubishi_ac_livingroom_climate
     temperature_sensors: [sensor.average_living_room_temperature]
     lockout_sensor: binary_sensor.mitsubishi_ac_livingroom_window_lockout
-  ischa:
-    name: Ischa's Bedroom
+  bedroom_2:
+    name: Bedroom 2
     group: a
-    climate_entity: climate.mitsubishi_ac_ischa_mitsubishi_ac_ischa_climate
+    climate_entity: climate.mitsubishi_ac_bedroom_2_mitsubishi_ac_bedroom_2_climate
     temperature_sensors: []
-    lockout_sensor: binary_sensor.mitsubishi_ac_ischa_window_lockout
+    lockout_sensor: binary_sensor.mitsubishi_ac_bedroom_2_window_lockout
   bedroom:
     name: Bedroom
     group: b
     climate_entity: climate.mitsubishi_ac_bedroom_mitsubishi_ac_bedroom_climate
     temperature_sensors: []
     lockout_sensor: binary_sensor.mitsubishi_ac_bedroom_window_lockout
-  erin:
-    name: Erin's Bedroom
+  bedroom_3:
+    name: Bedroom 3
     group: b
-    climate_entity: climate.mitsubishi_ac_erin_mitsubishi_ac_erin_climate
+    climate_entity: climate.mitsubishi_ac_bedroom_3_mitsubishi_ac_bedroom_3_climate
     temperature_sensors: []
-    lockout_sensor: binary_sensor.mitsubishi_ac_erin_window_lockout
+    lockout_sensor: binary_sensor.mitsubishi_ac_bedroom_3_window_lockout
   office:
     name: Office
     group: b

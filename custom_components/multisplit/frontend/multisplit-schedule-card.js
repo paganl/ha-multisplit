@@ -10,7 +10,7 @@
  *
  *   type: custom:multisplit-schedule-card
  *   entities:            # optional; every multi-split room when left out
- *     - climate.erin_s_bedroom
+ *     - climate.bedroom_3
  *
  * Served by the integration itself and loaded on every dashboard, so there is
  * nothing to install and no resource to add.
@@ -227,7 +227,7 @@ class MultisplitScheduleCard extends HTMLElement {
     return (Array.isArray(raw) ? raw : [raw]).filter((o) => o && String(o).trim());
   }
 
-  /* "an administrator", "Erin or an administrator", "Paul, Anna or an administrator" */
+  /* "an administrator", "Alex or an administrator", "Alex, Sam or an administrator" */
   _whoMayEdit() {
     const names = [...this._owners().map(esc), "an administrator"];
     return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;

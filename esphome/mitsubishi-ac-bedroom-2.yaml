@@ -1,16 +1,16 @@
 substitutions:
-  device_name: mitsubishi-ac-ischa
-  friendly_name: "mitsubishi-ac-ischa"
-  room_label: Ischa's bedroom
-  restart_button_name: "Ischa AC Restart"
+  device_name: mitsubishi-ac-bedroom-2
+  friendly_name: "mitsubishi-ac-bedroom-2"
+  room_label: Bedroom 2's bedroom
+  restart_button_name: "Bedroom 2 AC Restart"
 
   # CHECK: spelled "escha". If this entity doesn't exist in HA, the unit
   # gets no room temperature at all now that the duplicate feed from
-  # climate.ischa_bedroom is gone.
+  # climate.bedroom_2_bedroom is gone.
   remote_temp_sensor: sensor.escha_current_temp
 
   # HA binary sensor group: on/open = a window or door in this room is open.
-  ac_lockout_sensor: binary_sensor.ac_lockout_ischa_bedroom
+  ac_lockout_sensor: binary_sensor.ac_lockout_bedroom_2
   ac_lockout_delay: 2min
 
   hp_rx_pin: GPIO26
@@ -50,12 +50,12 @@ ota:
 
 api:
   encryption:
-    key: !secret mitsubishi_ac_ischa_api_key
+    key: !secret mitsubishi_ac_bedroom_2_api_key
 
 wifi:
   ap:
     ssid: "${friendly_name} Fallback"
-    password: !secret mitsubishi_ac_ischa_ap_password
+    password: !secret mitsubishi_ac_bedroom_2_ap_password
 
 climate:
   - id: !extend hp

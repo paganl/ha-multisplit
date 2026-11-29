@@ -329,27 +329,27 @@ def test_a_room_can_name_its_owner_and_range():
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["erin"].update(owner="Erin", min_target=16, max_target=21)
-    rails = load(raw).guardrails("erin")
+    raw["rooms"]["bedroom_3"].update(owner="Jo", min_target=16, max_target=21)
+    rails = load(raw).guardrails("bedroom_3")
     assert (rails.min_target, rails.max_target) == (16.0, 21.0)
-    assert next(r for r in load(raw).rooms if r.key == "erin").owners == ("Erin",)
+    assert next(r for r in load(raw).rooms if r.key == "bedroom_3").owners == ("Jo",)
 
 
 def test_a_shared_room_can_have_several_owners():
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["bedroom"]["owner"] = ["Paul", "Anna", "Paul"]
+    raw["rooms"]["bedroom"]["owner"] = ["Alex", "Sam", "Alex"]
     room = next(r for r in load(raw).rooms if r.key == "bedroom")
-    assert room.owners == ("Paul", "Anna"), "duplicates dropped, order kept"
+    assert room.owners == ("Alex", "Sam"), "duplicates dropped, order kept"
 
 
-@pytest.mark.parametrize("bad", ["", [], ["Erin", ""], 7, {"name": "Erin"}])
+@pytest.mark.parametrize("bad", ["", [], ["Jo", ""], 7, {"name": "Jo"}])
 def test_a_malformed_owner_is_rejected(bad):
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["erin"]["owner"] = bad
+    raw["rooms"]["bedroom_3"]["owner"] = bad
     with pytest.raises(ConfigError, match="owner"):
         load(raw)
 
@@ -358,7 +358,7 @@ def test_a_backwards_room_range_is_rejected():
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["erin"].update(min_target=21, max_target=18)
+    raw["rooms"]["bedroom_3"].update(min_target=21, max_target=18)
     with pytest.raises(ConfigError, match="must be below"):
         load(raw)
 
@@ -368,7 +368,7 @@ def test_a_room_range_that_excludes_the_shared_targets_is_rejected():
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["erin"].update(min_target=17, max_target=19)
+    raw["rooms"]["bedroom_3"].update(min_target=17, max_target=19)
     with pytest.raises(ConfigError) as caught:
         load(raw)
     text = str(caught.value)
@@ -379,7 +379,7 @@ def test_a_room_range_outside_the_group_range_is_rejected():
     import copy
 
     raw = copy.deepcopy(GOOD)
-    raw["rooms"]["erin"].update(min_target=10, max_target=21)
+    raw["rooms"]["bedroom_3"].update(min_target=10, max_target=21)
     with pytest.raises(ConfigError, match="setpoint range"):
         load(raw)
 
@@ -394,7 +394,7 @@ def test_a_group_with_its_own_narrower_range_still_loads():
     policy["setpoint_range"] = [18.0, 26.0]
     raw["groups"]["b"]["policy"] = policy
     config = load(raw)  # away_target 16 sits below group b's 18, as it could before
-    assert config.guardrails("erin").min_target == 18.0
+    assert config.guardrails("bedroom_3").min_target == 18.0
 
 
 # --------------------------------------------------------------------------

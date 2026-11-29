@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.2 — 2026-11-29
+
+Documentation and examples only. No behaviour change, and no configuration
+change is needed.
+
+**Privacy**
+
+- **The repository no longer carries anyone's household.** Real room names,
+  owners and entity ids identified the people living in a house, in a public
+  repository. The shipped examples are now generic — rooms are `office`,
+  `livingroom`, `bedroom`, `bedroom_2` and `bedroom_3`, owners in examples are
+  placeholders — and a real deployment's answers belong in a separate private
+  repository. `questionnaire.yaml`, `multisplit.yaml` and `dashboard.yaml`
+  here are worked examples, nothing more.
+- The owner example in the integration's own strings changed with them, which
+  is the only part of this that reaches an installed instance.
+- A screenshot in `docs/images/` showed an owner's name; it does not now.
+- Past commits still contain the old values. Git history was deliberately not
+  rewritten: it would break every clone and the release tags, and GitHub can
+  still serve old objects by hash regardless.
+
+**Documentation**
+
+- **`AGENT.md`**, the instructions for working in this repository — the
+  architecture rule, the generated-configuration rule, the release checklist
+  and the traps that have already cost a day. `CLAUDE.md` points at it so the
+  guidance cannot drift between tools.
+- The parked radiator-and-boiler plan in `ROADMAP.md` is written generically,
+  about a kind of deployment rather than a particular building.
+
 ## 0.7.1 — 2026-11-04
 
 Security fixes. The indoor units need a reinstall; the integration needs no
@@ -200,7 +230,7 @@ a real install):
 - **A room steady below target was never heated when it relied on its unit's
   own sensor.** These units publish a reading only when it changes, so by age a
   steady room looked dead: in the first night of beta telemetry Bedroom sat at
-  19° and Erin at 18.5° for 4 and 5½ hours without being heated (in shadow
+  19° and Bedroom 3 at 18.5° for 4 and 5½ hours without being heated (in shadow
   mode, so only on paper). A unit's own reading is now trusted while the unit
   is reachable; one that drops off still goes unavailable and is refused.
   Replayed over that night, the time those rooms spent cold and unheated falls
@@ -216,13 +246,13 @@ a real install):
   mark keeps its label so labels no longer collide. With a mouse, clicking a
   line still drops a mark and dragging still moves one; a day's name opens
   the list on any device.
-- **A room may have several owners** (`owner: [Paul, Anna]`), so a shared
+- **A room may have several owners** (`owner: [Alex, Sam]`), so a shared
   bedroom can be edited by both people in it. A single name still works. The
   room entity's attribute is now `owners`, a list; the card reads either.
 
 **Fixed**
 
-- The shipped `multisplit.yaml` had Ischa's entity as `…_ischa_climat`; it is
+- The shipped `multisplit.yaml` had Bedroom 2's entity as `…_bedroom_2_climat`; it is
   regenerated from the corrected questionnaire.
 
 ## 0.4.0 — 2026-10-29
@@ -289,7 +319,7 @@ Fixes found in the first shadow-mode telemetry (27–29 October 2026).
 - **Group mode is arbitrated on demand a room would act on.** A room 0.5°
   below target wanted heat (deadband 0.3) and chose its group's mode, then
   declined to run because it was inside its resume band (0.5). Group A
-  switched to heat on Ischa alone 188 times without Ischa ever running, and
+  switched to heat on Bedroom 2 alone 188 times without Bedroom 2 ever running, and
   once cooling is permitted the same vote would deny a room that *would* run
   in the other mode. A room not already running in a mode now votes for it
   only once it has cleared its resume band; it also stops accruing
@@ -299,7 +329,7 @@ Fixes found in the first shadow-mode telemetry (27–29 October 2026).
   room that is idle still never starts on an untrustworthy reading. One
   already running now keeps its last decision for `stale_grace_minutes`
   (default 20) — still stopping at its cut-off on the last value seen — and
-  then fails safe. Previously Erin was dropped while heating at 18° against
+  then fails safe. Previously Bedroom 3 was dropped while heating at 18° against
   20°.
 - **Freshness is time since the sensor last reported, not since its value
   changed.** Every stale flag in the telemetry came on exactly 30 minutes
@@ -501,7 +531,7 @@ Fixes found in the first shadow-mode telemetry (27–29 October 2026).
 
 - That warning now suggests the id the entity was probably meant to be. On
   the instance this came from, a room was configured as
-  `…_ischa_climat` where every other room ends in `climate`: one character,
+  `…_bedroom_2_climat` where every other room ends in `climate`: one character,
   and that room silently never got a temperature. Matching is on absolute
   character difference rather than a similarity ratio, because these ids are
   long and almost entirely boilerplate — two completely different rooms score

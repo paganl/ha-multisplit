@@ -23,11 +23,11 @@ integration copes with its own failure modes. Criteria:
   polls and twice from a unit's own reading. Check both the room-sensor path
   and the return-air path in `measurement.collect`.
 - **A run in progress survives a restart.** After a restart, a room heating
-  towards its cut-off but inside the resume deadband is left off. Erin, 3 Nov:
+  towards its cut-off but inside the resume deadband is left off. Bedroom 3, 3 Nov:
   stopped at 19.8° against a 21.5° cut-off, and not reheated for 2½ hours.
 - **The window lockout holds through a Home Assistant restart.** The device's
   lockout cleared when its contact sensor went unavailable during the restart,
-  and Erin heated for 6 minutes with the window open (1 Nov).
+  and Bedroom 3 heated for 6 minutes with the window open (1 Nov).
 - **A unit that keeps refusing commands is flagged,** instead of being
   rewritten every interval indefinitely.
 
@@ -77,7 +77,7 @@ Dutch first, with English kept. Four layers, in this order:
 ### Smaller items
 
 - **Rooms on away do not bank solar.** Banking raises an away room from 16° to
-  17° and heats an empty room (Ischa and the office, 2 Nov).
+  17° and heats an empty room (Bedroom 2 and the office, 2 Nov).
 - **Hysteresis on what a room wants.** The living room's average sensor moves
   by 0.1° around the deadband edge, producing about 80 telemetry records a
   night that change nothing.
@@ -86,16 +86,16 @@ Dutch first, with English kept. Four layers, in this order:
 - **One planner pass per cycle.** At a schedule mark, the change and the tick
   can both plan, giving "holding off, only 0s since the last write".
 
-## Parked — a second house
+## Parked — radiators and a boiler
 
-Radiators rather than split units, worked through on 28 Nov and parked. No
-code yet; most of the instrumentation hardware ordered 29 Nov. Recorded
-because the reasoning cost more than the conclusions.
+A deployment with radiators rather than split units, worked through on
+28–29 Nov and parked. No code yet. Recorded because the reasoning cost more
+than the conclusions.
 
-**One codebase, one deployment per house.** A room with no shared constraint
-is a group of one: scoring with a single voter returns what that room wants,
-inertia has no rival, aging never fires. Verified by adding a radiator to this
-house's config and planning against it, with no code change.
+**One codebase, not two.** A room with no shared constraint is a group of
+one: scoring with a single voter returns what that room wants, inertia has no
+rival, aging never fires. Verified by adding a radiator room to a config and
+planning against it, with no code change.
 
 **A boiler is a group of a different kind.** A multi-split group forces a
 *mode* choice, so serving one room denies another. A boiler forces no choice —
@@ -103,36 +103,38 @@ every calling zone is served at once. What it imposes is a **capacity floor**:
 fire into one open TRV and it short-cycles. Same plant-minimum physics as the
 overshoot that the participation controller already handles, opposite symptom.
 
-**That house's boiler is a Worcester Greenstar 30Si: on/off only.** No EMS bus
-a third party can reach, and Worcester do not use OpenTherm on any boiler;
-external control is `LS` and `LR`, a switched live. So the boiler group is
-binary rather than modulating, minimum load has to be solved mechanically as
-well as in software, and the DIYLESS OpenTherm board already owned is not
-usable there. Keep it — it is the right hardware the day that boiler is
-replaced, which is an argument for choosing an OpenTherm or EMS2 one.
+**Assume the boiler is on/off until proven otherwise.** Many combi boilers
+expose neither OpenTherm nor an EMS bus a third party can reach; external
+control is a switched live across two terminals and nothing more. Then the
+boiler group is binary rather than modulating, minimum load has to be solved
+mechanically as well as in software, and an OpenTherm interface board buys
+nothing until the boiler itself is replaced — which is an argument for
+choosing an OpenTherm or EMS2 one when that day comes.
 
-**TRVs: Sonoff TRVZB, not Shelly BLU TRV.** Both expose direct valve control,
-which is what matters — it leaves every decision with the planner instead of a
+**TRVs: direct valve control, over the mesh that already exists.** Sonoff
+TRVZB rather than Shelly BLU TRV. Both expose direct valve control, which is
+what matters — it leaves every decision with the planner instead of a
 thermostat in each valve. But the BLU TRV is Bluetooth and wants a gateway per
-valve, and that house already has a Zigbee mesh. Needs Zigbee2MQTT rather than
-ZHA: `valve_opening_degree` and `external_temperature_input` are Z2M converter
-features. Buy one and prove it before buying a houseful.
+valve, so it only wins where there is no Zigbee mesh. The TRVZB needs
+Zigbee2MQTT rather than ZHA: `valve_opening_degree` and
+`external_temperature_input` are Z2M converter features. Buy one and prove it
+before buying a houseful.
 
-**Instrument before buying valves.** Shelly 1 Gen4 (full size — Mini has no
-Add-on support) on the `LR`/`Ls` contact, a Shelly Plus Add-on, and DS18B20
-probes on flow and return. Run the Gen4 on Wi-Fi: in Zigbee mode a Gen4
-exposes only the switch and its BLE proxy stops. That gives flow, return, ΔT
-and burner cycles — most of what an EMS gateway would have — so the cycling is
-measured before TRVs make it worse. Same discipline as shadow mode.
+**Instrument before buying valves.** A Shelly 1 Gen4 (full size — Mini has no
+Add-on support) on the boiler's switched-live contact, a Shelly Plus Add-on,
+and DS18B20 probes on flow and return. Run the Gen4 on Wi-Fi: in Zigbee mode a
+Gen4 exposes only the switch and its BLE proxy stops. That gives flow, return,
+ΔT and burner cycles — most of what an EMS gateway would have — so the cycling
+is measured before TRVs make it worse. Same discipline as shadow mode.
 
-**No ESP32, and so no 5 V supply.** It existed for two jobs and now has
-neither: OpenTherm died with the 30Si, and the Plus Add-on's 1-Wire bus reads
-up to five DS18B20 itself. One 240 V feed in the boiler cupboard, no USB PSU,
+**No ESP32, and so no 5 V supply.** It would have had two jobs and has
+neither: OpenTherm is out on an on/off boiler, and the Plus Add-on's 1-Wire
+bus reads up to five DS18B20 itself. One 240 V feed at the boiler, no USB PSU,
 one fewer thing holding firmware. Three things that follow:
 
 - **Shelly 1, not 1PM.** The 1 has a potential-free relay output; Shelly's own
   Gen4 comparison says the 1PM does not. A switched live into a boiler's
-  control terminals destroys its board. Check it against the 30Si's manual
+  control terminals destroys its board. Check it against the boiler's manual
   anyway — the claim that matters is the boiler's, not the relay's.
 - **The Add-on is a separate item**, easy to miss in an order, and Gen4
   support is asserted by Shelly's knowledge base but absent from the Gen2 API
@@ -143,9 +145,8 @@ one fewer thing holding firmware. Three things that follow:
   burner cycles needs resolution nothing promises, so measure the update rate
   before believing a duty-cycle figure derived from it.
 
-An ESP32 only returns with a modulating boiler, and then as EMS2 or OpenTherm
-with the DIYLESS board. Which is one more argument for what that replacement
-should be.
+An ESP32 only returns with a modulating boiler, and then as EMS2 or OpenTherm.
+Which is one more argument for what the replacement should be.
 
 ### What that needs from the integration
 
@@ -161,14 +162,14 @@ should be.
 - **Frost protection that survives direct valve control.** Today's frost path
   assumes the planner can call for heat. With valves held at a commanded
   position and the boiler relay also ours, a stalled planner leaves a
-  sometimes-empty house with no heat and nothing to catch it. The TRVZB
+  sometimes-empty building with no heat and nothing to catch it. The TRVZB
   reverts to its internal sensor after two hours without an external
   temperature, but whether that releases a directly commanded valve is
   untested and must not be assumed.
 
 ### Unanswered
 
-Zigbee2MQTT or ZHA; how many radiators and what valve bodies (M30×1.5,
-Danfoss RA, Caleffi, Giacomini) are on them; how the attic Samsung heat pump
-is controlled and whether there is a local route; whether an auto-bypass valve
-is fitted.
+Zigbee2MQTT or ZHA; how many radiators, and what valve bodies (M30×1.5,
+Danfoss RA, Caleffi, Giacomini) are on them; how any heat pump on a separate
+circuit is controlled and whether it has a local route; whether an auto-bypass
+valve is fitted.

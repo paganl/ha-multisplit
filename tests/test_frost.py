@@ -102,30 +102,30 @@ def test_the_latch_holds_between_the_thresholds():
 
 
 def test_a_freezing_room_heats_at_the_units_minimum():
-    result = run({"erin": 6.0})
-    erin = result.room("erin")
+    result = run({"bedroom_3": 6.0})
+    bedroom_3 = result.room("bedroom_3")
     assert result.group("a").mode == HEAT
-    assert erin.mode == HEAT and erin.frost
+    assert bedroom_3.mode == HEAT and bedroom_3.frost
     # Its own target is higher, so it heats to that.
-    assert erin.target == 20.0
-    assert "frost protection" in erin.because
+    assert bedroom_3.target == 20.0
+    assert "frost protection" in bedroom_3.because
     assert "frost protection" in result.group("a").because
     assert result.runtime[0].frost
 
 
 def test_it_keeps_heating_until_release_then_lets_go():
-    held = run({"erin": 8.5}, runtime={"erin": frost_runtime("erin")})
-    assert held.room("erin").frost and held.room("erin").mode == HEAT
+    held = run({"bedroom_3": 8.5}, runtime={"bedroom_3": frost_runtime("bedroom_3")})
+    assert held.room("bedroom_3").frost and held.room("bedroom_3").mode == HEAT
 
-    released = run({"erin": 10.5}, runtime={"erin": frost_runtime("erin")})
-    assert not released.room("erin").frost
+    released = run({"bedroom_3": 10.5}, runtime={"bedroom_3": frost_runtime("bedroom_3")})
+    assert not released.room("bedroom_3").frost
     assert not released.runtime[0].frost
 
 
 def test_rest_does_not_delay_frost_protection():
-    just_stopped = RoomRuntime("erin", running=False, since=NOW - timedelta(minutes=1))
-    result = run({"erin": 6.0}, runtime={"erin": just_stopped})
-    assert result.room("erin").mode == HEAT
+    just_stopped = RoomRuntime("bedroom_3", running=False, since=NOW - timedelta(minutes=1))
+    result = run({"bedroom_3": 6.0}, runtime={"bedroom_3": just_stopped})
+    assert result.room("bedroom_3").mode == HEAT
 
 
 # --------------------------------------------------------------------------
@@ -135,43 +135,43 @@ def test_rest_does_not_delay_frost_protection():
 
 def test_it_overrides_a_heating_lockout_and_says_so():
     result = run(
-        {"erin": 6.0},
+        {"bedroom_3": 6.0},
         allowed={COOL},
         reasons={HEAT: "seasonal lock: cooling season"},
     )
     assert result.group("a").mode == HEAT
-    assert result.room("erin").mode == HEAT
+    assert result.room("bedroom_3").mode == HEAT
     assert "overriding: seasonal lock: cooling season" in result.group("a").because
 
 
 def test_it_overrides_away_and_heats_to_the_floor():
-    result = run({"erin": 6.0}, targets={"erin": 16.0}, sources={"erin": "away"})
-    erin = result.room("erin")
-    assert erin.mode == HEAT and erin.frost
-    assert erin.target == 16.0
+    result = run({"bedroom_3": 6.0}, targets={"bedroom_3": 16.0}, sources={"bedroom_3": "away"})
+    bedroom_3 = result.room("bedroom_3")
+    assert bedroom_3.mode == HEAT and bedroom_3.frost
+    assert bedroom_3.target == 16.0
 
 
 def test_it_heats_a_room_on_a_stale_reading():
     """Normally a stale room stands by, 'not guessing'. Not this cold."""
-    result = run({"erin": 6.0}, stale={"erin"})
-    assert result.room("erin").mode == HEAT
-    assert result.room("erin").frost
+    result = run({"bedroom_3": 6.0}, stale={"bedroom_3"})
+    assert result.room("bedroom_3").mode == HEAT
+    assert result.room("bedroom_3").frost
 
 
 def test_without_frost_protection_a_stale_cold_room_still_stands_by():
-    result = run({"erin": 6.0}, stale={"erin"}, frost=None)
-    assert result.room("erin").mode is None
-    assert "not guessing" in result.room("erin").because
+    result = run({"bedroom_3": 6.0}, stale={"bedroom_3"}, frost=None)
+    assert result.room("bedroom_3").mode is None
+    assert "not guessing" in result.room("bedroom_3").because
 
 
 def test_it_wins_the_group_against_a_room_wanting_cool():
     result = run(
-        {"erin": 6.0, "office": 26.0},
-        targets={"erin": 20.0, "office": 20.0},
+        {"bedroom_3": 6.0, "office": 26.0},
+        targets={"bedroom_3": 20.0, "office": 20.0},
         group_mode=COOL,
     )
     assert result.group("a").mode == HEAT
-    assert result.room("erin").mode == HEAT
+    assert result.room("bedroom_3").mode == HEAT
     assert result.room("office").mode is None
     assert "outranks office" in result.group("a").because
     assert "office" in result.group("a").unserved
@@ -180,11 +180,11 @@ def test_it_wins_the_group_against_a_room_wanting_cool():
 def test_other_rooms_still_honour_a_heating_lockout():
     """The group heats for the freezing room; that is not licence for the rest."""
     result = run(
-        {"erin": 6.0, "office": 17.0},
+        {"bedroom_3": 6.0, "office": 17.0},
         allowed={COOL},
         reasons={HEAT: "seasonal lock: cooling season"},
     )
-    assert result.room("erin").mode == HEAT
+    assert result.room("bedroom_3").mode == HEAT
     office = result.room("office")
     assert office.mode is None and not office.frost
     assert "only for frost protection" in office.because
@@ -196,61 +196,61 @@ def test_other_rooms_still_honour_a_heating_lockout():
 
 
 def test_a_switched_off_room_is_left_alone_while_it_is_warm_enough():
-    result = run({"erin": 12.0, "office": 18.0}, standby=frozenset({"erin"}))
+    result = run({"bedroom_3": 12.0, "office": 18.0}, standby=frozenset({"bedroom_3"}))
     assert [command.room for command in result.rooms] == ["office"]
     assert [runtime.room for runtime in result.runtime] == ["office"]
 
 
 def test_a_switched_off_room_is_still_protected():
-    result = run({"erin": 6.0}, standby=frozenset({"erin"}))
-    erin = result.room("erin")
-    assert erin.mode == HEAT and erin.frost
+    result = run({"bedroom_3": 6.0}, standby=frozenset({"bedroom_3"}))
+    bedroom_3 = result.room("bedroom_3")
+    assert bedroom_3.mode == HEAT and bedroom_3.frost
     # Only the floor: its intent is not what it is being heated for.
-    assert erin.target == 16.0
+    assert bedroom_3.target == 16.0
 
 
 def test_a_switched_off_room_keeps_being_turned_off_until_it_is():
     """One write can be rate-limited or fail; nothing else would retry it."""
     released = run(
-        {"erin": 10.5}, standby=frozenset({"erin"}), runtime={"erin": frost_runtime("erin")}
+        {"bedroom_3": 10.5}, standby=frozenset({"bedroom_3"}), runtime={"bedroom_3": frost_runtime("bedroom_3")}
     )
-    erin = released.room("erin")
-    assert erin.mode is None
-    assert "frost protection released at 10.5°" in erin.because
+    bedroom_3 = released.room("bedroom_3")
+    assert bedroom_3.mode is None
+    assert "frost protection released at 10.5°" in bedroom_3.because
     (memory,) = released.runtime
     assert memory.releasing and not memory.frost and not memory.running
 
     # Still releasing: the caller has not yet seen the unit off.
-    again = run({"erin": 11.0}, standby=frozenset({"erin"}), runtime={"erin": memory})
-    assert again.room("erin").mode is None
+    again = run({"bedroom_3": 11.0}, standby=frozenset({"bedroom_3"}), runtime={"bedroom_3": memory})
+    assert again.room("bedroom_3").mode is None
     assert again.runtime[0].releasing
 
     # The caller drops the memory once the unit is off; then it is left alone.
-    after = run({"erin": 11.0}, standby=frozenset({"erin"}))
+    after = run({"bedroom_3": 11.0}, standby=frozenset({"bedroom_3"}))
     assert after.rooms == ()
 
 
 def test_a_room_switched_back_on_mid_release_is_simply_planned():
-    memory = RoomRuntime("erin", releasing=True)
-    result = run({"erin": 19.0}, runtime={"erin": memory})
+    memory = RoomRuntime("bedroom_3", releasing=True)
+    result = run({"bedroom_3": 19.0}, runtime={"bedroom_3": memory})
     assert not result.runtime[0].releasing
 
 
 def test_a_releasing_room_that_freezes_again_is_protected_again():
-    memory = RoomRuntime("erin", releasing=True)
-    result = run({"erin": 6.0}, standby=frozenset({"erin"}), runtime={"erin": memory})
-    assert result.room("erin").mode == HEAT and result.room("erin").frost
+    memory = RoomRuntime("bedroom_3", releasing=True)
+    result = run({"bedroom_3": 6.0}, standby=frozenset({"bedroom_3"}), runtime={"bedroom_3": memory})
+    assert result.room("bedroom_3").mode == HEAT and result.room("bedroom_3").frost
     assert not result.runtime[0].releasing
 
 
 def test_a_whole_group_switched_off_still_has_a_decision():
     """Downstream (the mode sensor, a room's attributes) reads its group."""
-    result = run({"erin": 12.0}, standby=frozenset({"erin"}))
+    result = run({"bedroom_3": 12.0}, standby=frozenset({"bedroom_3"}))
     assert result.rooms == ()
     assert result.group("a").mode is None
     assert "switched off" in result.group("a").because
 
     releasing = run(
-        {"erin": 10.5}, standby=frozenset({"erin"}), runtime={"erin": frost_runtime("erin")}
+        {"bedroom_3": 10.5}, standby=frozenset({"bedroom_3"}), runtime={"bedroom_3": frost_runtime("bedroom_3")}
     )
-    assert releasing.group("a").mode is None and releasing.room("erin").mode is None
+    assert releasing.group("a").mode is None and releasing.room("bedroom_3").mode is None

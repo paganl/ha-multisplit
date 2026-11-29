@@ -39,8 +39,8 @@ views:
             features:
               - type: target-temperature
           - type: tile
-            entity: climate.ischa
-            name: Ischa
+            entity: climate.bedroom_2
+            name: Bedroom 2
             state_content:
               - hvac_action
               - current_temperature
@@ -55,8 +55,8 @@ views:
             features:
               - type: target-temperature
           - type: tile
-            entity: climate.erin
-            name: Erin
+            entity: climate.bedroom_3
+            name: Bedroom 3
             state_content:
               - hvac_action
               - current_temperature

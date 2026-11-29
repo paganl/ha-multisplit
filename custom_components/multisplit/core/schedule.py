@@ -282,7 +282,7 @@ def may_edit(
 
 
 def who_may_edit(owners: Sequence[str]) -> str:
-    """'an administrator', 'Erin or an administrator', 'Paul, Anna or an administrator'."""
+    """'an administrator', 'Alex or an administrator', 'Alex, Sam or an administrator'."""
     names = [*owners, "an administrator"]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
 

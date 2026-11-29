@@ -4,7 +4,7 @@ A configured entity id that does not exist is the failure that looks least
 like a configuration mistake from the outside: the room simply never gets a
 temperature, so it stands by for ever and reports no data. Naming the missing
 id helps. Naming the id it was almost certainly meant to be helps more --
-``climate.…_ischa_climat`` against ``climate.…_ischa_climate`` is one
+``climate.…_bedroom_2_climat`` against ``climate.…_bedroom_2_climate`` is one
 character, and one character is exactly the kind of difference a person reads
 straight past.
 
@@ -22,7 +22,7 @@ from difflib import SequenceMatcher
 #:
 #: Deliberately an absolute count rather than a similarity ratio. These entity
 #: ids are long and almost entirely boilerplate --
-#: `climate.mitsubishi_ac_erin_mitsubishi_ac_erin_climate` against
+#: `climate.mitsubishi_ac_bedroom_3_mitsubishi_ac_bedroom_3_climate` against
 #: `climate.mitsubishi_ac_office_mitsubishi_ac_office_climate` scores over 0.85
 #: similar while being a completely different room. A ratio measures how much
 #: two strings have in common; what matters here is how much they do not.
