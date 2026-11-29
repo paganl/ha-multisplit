@@ -89,7 +89,8 @@ Dutch first, with English kept. Four layers, in this order:
 ## Parked — a second house
 
 Radiators rather than split units, worked through on 28 Nov and parked. No
-code yet. Recorded because the reasoning cost more than the conclusions.
+code yet; most of the instrumentation hardware ordered 29 Nov. Recorded
+because the reasoning cost more than the conclusions.
 
 **One codebase, one deployment per house.** A room with no shared constraint
 is a group of one: scoring with a single voter returns what that room wants,
@@ -123,6 +124,28 @@ probes on flow and return. Run the Gen4 on Wi-Fi: in Zigbee mode a Gen4
 exposes only the switch and its BLE proxy stops. That gives flow, return, ΔT
 and burner cycles — most of what an EMS gateway would have — so the cycling is
 measured before TRVs make it worse. Same discipline as shadow mode.
+
+**No ESP32, and so no 5 V supply.** It existed for two jobs and now has
+neither: OpenTherm died with the 30Si, and the Plus Add-on's 1-Wire bus reads
+up to five DS18B20 itself. One 240 V feed in the boiler cupboard, no USB PSU,
+one fewer thing holding firmware. Three things that follow:
+
+- **Shelly 1, not 1PM.** The 1 has a potential-free relay output; Shelly's own
+  Gen4 comparison says the 1PM does not. A switched live into a boiler's
+  control terminals destroys its board. Check it against the 30Si's manual
+  anyway — the claim that matters is the boiler's, not the relay's.
+- **The Add-on is a separate item**, easy to miss in an order, and Gen4
+  support is asserted by Shelly's knowledge base but absent from the Gen2 API
+  peripheral list. Treat that as documentation lag, not proof. If a Gen4 will
+  not offer it, a Plus 1 or a 1 Gen3 host is listed in both.
+- **Its temperature reporting cadence is undocumented** — the published
+  thresholds are for the analog and voltmeter inputs, not for 1-Wire. Counting
+  burner cycles needs resolution nothing promises, so measure the update rate
+  before believing a duty-cycle figure derived from it.
+
+An ESP32 only returns with a modulating boiler, and then as EMS2 or OpenTherm
+with the DIYLESS board. Which is one more argument for what that replacement
+should be.
 
 ### What that needs from the integration
 
