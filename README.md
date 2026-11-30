@@ -121,23 +121,35 @@ directory and restart.
 
 ## Configuration
 
-Everything is in `multisplit.yaml`, and that file is generated from
-`questionnaire.yaml`. No threshold, curve, entity id or room name appears in
-the Python.
+The configuration lives in the config entry, where Home Assistant keeps it,
+and not in a file. **Configure** — Settings → Devices & services →
+Multi-split climate — is how to change it: every question is a form field
+carrying its default and the reasoning for the number, grouped as
+Essentials, Rooms, Groups and Advanced. Saving restarts the controller.
+Nothing on disk is read or written.
 
-`questionnaire.yaml` holds each question in the words it was asked, the answer
-as given, and `why` — what the number does. Two ways to change it, both
-through the same validation:
+No threshold, curve, entity id or room name appears in the Python. The
+questions ship as `spec.yaml` inside the integration: each one in the words
+it was asked, its default, and `why` — what the number does.
+
+YAML is still how a configuration travels. `multisplit.export_config` renders
+the live configuration as commented YAML, for version control or to seed
+another installation, and `multisplit.import_config` reads such a file back.
+Setup offers the same import when it finds `multisplit.yaml` or
+`questionnaire.yaml` in the configuration directory. Both are read once;
+nothing consults them afterwards, so editing one by hand has no effect.
+
+This repository is the other end of that. `questionnaire.yaml` holds a worked
+set of answers, and `tools/build_config.py` turns it into the shipped
+`spec.yaml`, the example `multisplit.yaml` and the translations. The
+generator is the integration's own code, so the form and the file cannot
+disagree.
 
 ```bash
 python3 tools/build_config.py --ask     # walk through what is unanswered
-python3 tools/build_config.py           # regenerate multisplit.yaml
-python3 tools/build_config.py --check   # fail if the config has drifted
+python3 tools/build_config.py           # regenerate spec, config, translations
+python3 tools/build_config.py --check   # fail if anything has drifted
 ```
-
-Or in Home Assistant: Settings → Devices & services → Multi-split climate →
-**Configure**, which renders the questionnaire as a form, writes the answers
-back, regenerates the config and restarts the controller.
 
 A missing key is an error rather than a silent default — a hidden default is
 indistinguishable from a hard-coded value, since you cannot see it, cannot
@@ -145,8 +157,8 @@ change it from the config, and it surfaces later as mysterious behaviour.
 The one exception is a key added after a release, so an upgrade does not break
 a file that loaded before it: it takes the default it has had since, and Home
 Assistant logs a warning naming the line to add.
-Where an answer is genuinely unknown the questionnaire states an assumption
-and the generated line is marked `UNMEASURED`.
+Where an answer is genuinely unknown the spec states an assumption instead
+of a default, and the generated line is marked `UNMEASURED`.
 
 ### The comfort band
 
@@ -158,10 +170,11 @@ setpoint.
 
 ### Upgrading
 
-Copy the new `multisplit.yaml` across too, or open **Configure** once, which
-regenerates it from your answers. An older file still loads: settings added
-since it was written take their defaults, chosen to behave as before, and each
-one is logged as a warning naming the line to add, e.g.
+Install the new version and restart. There is no file to copy across and
+nothing to regenerate, because the answers stay in the config entry; settings
+added since take their defaults, chosen to behave as before. The same holds
+for a `multisplit.yaml` from an earlier version when it is imported, and each
+default it falls back on is logged, e.g.
 
 ```
 multisplit: defaults.intent.band is not set; using 0, the default since 0.2.0. Add 'band: 0' to make it explicit.
@@ -169,8 +182,8 @@ multisplit: defaults.intent.band is not set; using 0, the default since 0.2.0. A
 
 ### Going live
 
-Set `apply_to_hardware` to true — through Configure, or in the questionnaire
-and regenerate. Until then nothing is written to any unit.
+Set `apply_to_hardware` to true under **Configure → Advanced**. Until then
+nothing is written to any unit.
 
 ### Room temperature sensors: use a trigger-based template
 
@@ -529,7 +542,7 @@ happening.
 | `multisplit.set_room_target` | override a room's target, optionally until a time |
 | `multisplit.set_away` | rooms (or the whole house) to the away setback and back, optionally until a time |
 | `multisplit.clear_override` | back to the schedule or default |
-| `multisplit.reload` | re-read `multisplit.yaml` without restarting |
+| `multisplit.reload` | restart the controller without restarting Home Assistant |
 
 ## How it is put together
 
@@ -550,10 +563,12 @@ custom_components/multisplit/
   reconciler.py    the only writes to hardware
   coordinator.py   the tick: gather, plan, reconcile
   telemetry.py     one record per cycle, so the curves can be refitted
-  config_flow.py   setup, and the questionnaire rendered as a form
-  generate.py      questionnaire → config, shared by the form and build_config
+  config_flow.py   setup and Configure, the questions as forms
+  configuration.py the answers in the config entry, the spec on disk
+  spec.yaml        the questions as shipped: defaults, nobody's answers
+  generate.py      questions → config, shared by the flow and build_config
 tools/
-  build_config.py  questionnaire → multisplit.yaml
+  build_config.py  questionnaire → spec.yaml, multisplit.yaml, translations
   fit_curves.py    telemetry → a suggested curve
   replay.py        telemetry → the decisions again, with one fact changed
 ```

@@ -1,8 +1,9 @@
 reload:
   name: Reload
   description: >-
-    Re-read multisplit.yaml and restart the controller. Use this after editing
-    the configuration by hand; it avoids restarting Home Assistant.
+    Restart the controller without restarting Home Assistant. It re-reads no
+    file -- the configuration lives in the config entry, and saving Configure
+    restarts the controller already. This is for clearing a wedged controller.
 
 explain:
   name: Explain
