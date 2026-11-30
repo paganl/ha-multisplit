@@ -23,15 +23,14 @@ import yaml
 HEADER = """\
 # Multi-split climate control — generated configuration.
 #
-# DO NOT EDIT. Generated from questionnaire.yaml.
+# DO NOT EDIT. Nothing reads this file. It is a rendering of the answers the
+# integration holds, kept for version control, for review, or to seed another
+# installation.
 #
-# Change an answer in questionnaire.yaml and regenerate:
-#
-#     python3 tools/build_config.py
-#
-# or reconfigure through Home Assistant: Settings → Devices & services →
-# Multi-split climate → Configure, which writes the answers back and
-# regenerates this file.
+# To change a running installation: Settings → Devices & services →
+# Multi-split climate → Configure. To seed one from this file, put it in the
+# configuration directory before adding the integration, or call the
+# multisplit.import_config service.
 #
 # No threshold, curve, entity id or room name lives in the Python. Lines
 # marked UNMEASURED are assumptions standing in for a question nobody has
