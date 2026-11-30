@@ -4,10 +4,16 @@
 
 **Changed**
 
-- **The declared minimum Home Assistant version is 2026.10.4**, down from the
-  2026.11.0 that 0.8.2 set an hour earlier. 2026.10.4 is the version CI runs
-  the full suite against, so the declared floor and the tested floor are now
-  the same number rather than one minor version apart.
+- **The declared minimum Home Assistant version is 2026.10.0**, down from the
+  2026.11.0 that 0.8.2 set an hour earlier. CI runs the full suite against
+  2026.10.4, so the floor now names the minor line that is actually tested
+  rather than one a minor above it.
+
+  Declared at `.0` rather than at the tested patch deliberately: Home
+  Assistant puts API changes in minors and fixes in patches, and the pinned
+  patch moves whenever the fixture package is updated, so a patch-exact floor
+  would be stale within weeks and would want a release every time to restore
+  it.
 
   0.8.2 raised the floor to 2026.11.0 on the strength of a by-hand check,
   having moved off 2024.7.0 — which was the oldest version whose APIs the code

@@ -49,24 +49,24 @@ untrue — and a room that cannot have what it asked for should be able to say
 
 | | |
 | --- | --- |
-| **Home Assistant** | **2026.10.4** or newer — the version CI tests against. Enforced before install or update. |
+| **Home Assistant** | **2026.10.0** or newer. Enforced before install or update. |
 | **Python** | Whatever Home Assistant runs on. The decision layer is tested on 3.12 and 3.13. |
 | **Dependencies** | `frontend` and `http`, both built in. No external packages, no cloud account, nothing to log in to. |
 | **Marketplace or HACS** | Only for installing. Once installed the integration does not use it. |
 
-**Why that exact number.** It is the Home Assistant that CI runs the full
-suite against — the version pinned by
-`pytest-homeassistant-custom-component`, which is how the Home Assistant
-fixtures are obtained. The declared minimum and the tested minimum are
-therefore the same thing, and the number moves only when the tested one does.
+**Why that number.** CI runs the full suite against 2026.10.4, the version
+pinned by `pytest-homeassistant-custom-component`, which is how the Home
+Assistant test fixtures are obtained. The floor is declared at the start of
+that minor line rather than at the exact patch, because Home Assistant lands
+API changes in minors and fixes in patches, and because the pinned patch
+version moves whenever that package is updated — a floor tied to it would go
+stale every few weeks.
 
-Releases up to 0.8.1 declared 2024.7.0, which was the oldest version whose
-APIs this code uses: a statement about what the integration was *written*
-for, across a two-year window none of it had ever been run on. 0.8.2 went the
-other way and declared 2026.11.0, which nothing automated could reach,
-because no release of the fixture package pins 2026.11 — so that floor rested
-on one by-hand check. Neither is as useful as a floor you can point at a
-green build for.
+Releases up to 0.8.1 declared 2024.7.0, the oldest version whose APIs this
+code uses: a statement about what the integration was *written* for, across a
+two-year window none of it had ever been run on. 0.8.2 briefly declared
+2026.11.0, which nothing automated could reach, so that floor rested on a
+single by-hand check. This one sits on a green build of the minor it names.
 
 **Newer versions are checked, not guessed at.** 2026.11.3 is verified by hand
 each release: every module imports, and the climate members are the ones that
