@@ -88,7 +88,17 @@ been.
   shipped without a bump does not reach anyone. `tests/test_version.py` ties
   the two together.
 - **A release is a tag *and* a GitHub Release.** A tag alone is invisible to
-  HACS, so users will not see the version.
+  the Marketplace, so users will not see the version.
+- **The tag must match `manifest.json`.** The Marketplace takes the newest
+  release's tag as the version available and the manifest as the version
+  installed, so a disagreement gives every user an update that reinstalls and
+  never clears. `.github/workflows/release.yml` fails a tag push that does not
+  match -- but it runs after the tag exists, so it detects rather than
+  prevents. Check the bump before tagging.
+- **The release body is user-facing.** The Marketplace shows it under
+  Settings -> Updates before Install, so it is read by someone deciding
+  whether to restart the controller on their heating. Write it for them, not
+  for the archive.
 - Reference commits by the hash you actually read, not the one you expect.
 
 ## Traps that have already cost a day

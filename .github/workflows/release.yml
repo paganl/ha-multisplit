@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    # The one thing no test can see: a tag that disagrees with the manifest
+    # inside it. The Marketplace takes the newest release's tag as the version
+    # available and the manifest in the downloaded copy as the version
+    # installed, so when those differ the update installs, the manifest still
+    # reads the old number, and the notification comes straight back -- for
+    # every user, until a matching release is cut.
+    #
+    # tests.yml also runs on a tag push, and tests/test_version.py ties the
+    # manifest to the newest CHANGELOG entry, so tag == manifest here gives
+    # tag == CHANGELOG as well. This job only has to check the one link those
+    # tests cannot see.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tag must match the manifest version
+        # Through the environment rather than interpolated into the script: a
+        # ref name is attacker-controlled in the general case.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          MANIFEST = "custom_components/multisplit/manifest.json"
+
+
+          def fail(message: str) -> None:
+              # Workflow commands are read from stdout, so the annotation has
+              # to be printed rather than raised.
+              print(f"::error file={MANIFEST}::{message}")
+              sys.exit(1)
+
+
+          tag = os.environ["TAG"]
+          with open(MANIFEST, encoding="utf-8") as handle:
+              version = json.load(handle).get("version")
+
+          if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              fail(f"tag {tag} is not of the form vX.Y.Z")
+
+          if tag[1:] != version:
+              fail(
+                  f"tag {tag} was cut from a commit whose manifest says "
+                  f"{version}. Delete the tag and the release, bump the "
+                  "manifest, and tag again: a release whose manifest "
+                  "disagrees with its tag gives every user an update that "
+                  "reinstalls and never clears."
+              )
+
+          print(f"{tag} matches the manifest version {version}")
+          PY
