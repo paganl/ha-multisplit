@@ -49,19 +49,30 @@ untrue — and a room that cannot have what it asked for should be able to say
 
 | | |
 | --- | --- |
-| **Home Assistant** | **2024.7.0** is the minimum declared in `hacs.json`. See the caveat below. |
+| **Home Assistant** | **2026.11.0** or newer. The Marketplace enforces this before it will install or update. |
 | **Python** | Whatever Home Assistant runs on. The decision layer is tested on 3.12 and 3.13. |
 | **Dependencies** | `frontend` and `http`, both built in. No external packages, no cloud account, nothing to log in to. |
-| **HACS** | Only for installing. Once installed the integration does not use it. |
+| **Marketplace** | Only for installing. Once installed the integration does not use it. |
 
-**What is actually tested.** CI runs the full suite against the Home Assistant
-version pinned by `pytest-homeassistant-custom-component`, currently
-**2026.10.4**, and 0.8.1 was checked by hand against **2026.11.3** as well.
-Versions between 2024.7.0 and 2026.10 are *not* tested, so treat the declared
-minimum as the oldest version the integration is *written* for rather than one
-it is known to work on. If you are running something older and it fails,
-that is a bug worth reporting — the floor is likely higher than 2024.7.0 and
-would then be raised to match.
+**Why 2026.11.0.** Releases before 0.8.2 declared 2024.7.0, which is the
+oldest version whose Home Assistant APIs this code actually uses — a
+statement about what the integration was *written* for, across a two-year
+window none of it had ever been run on. The declared minimum is now a version
+that has been exercised instead.
+
+**The gap in that, stated plainly.** CI runs the full suite against the Home
+Assistant pinned by `pytest-homeassistant-custom-component`, currently
+**2026.10.4**, because no release of that harness pins 2026.11 yet. So the
+automated evidence sits one minor version *below* the declared floor, which
+rests on a by-hand check against **2026.11.3** until the harness catches up.
+The practical risk is small — 2026.11's one change that touches this
+integration is the climate rename below, and both sides of it are handled —
+but it is not the same as a tested floor.
+
+**A manual install is not gated.** `hacs.json` is read by the Marketplace,
+not by Home Assistant, so copying the integration in by hand on an older
+version still loads, and 2026.10 in particular is known to work. That path is
+unsupported rather than blocked.
 
 **2026.11 changed the climate API.** Home Assistant renamed the climate
 temperature properties with a `native_` prefix in 2026.11 and removes the old
@@ -69,7 +80,10 @@ names in 2027.11. From 0.8.1 the integration provides whichever set the
 running version reads, so both sides of that change work and neither logs a
 deprecation warning. On 0.8.0 and earlier, Home Assistant 2026.11 logs three
 warnings per room at startup; they are harmless, and upgrading clears them.
-Tracked in [#18](https://github.com/paganl/ha-multisplit/issues/18).
+
+The swap stays until 2027.11 even though the declared floor no longer needs
+it, because a manual install on 2026.10 still does. Tracked in
+[#18](https://github.com/paganl/ha-multisplit/issues/18).
 
 **Upgrading from 0.7.x** imports the `multisplit.yaml` the installation is
 already running on, once, and asks nothing. Leave that file where it is until
@@ -77,29 +91,24 @@ the upgrade has run.
 
 ## Installation
 
-### Marketplace (Home Assistant 2026.11 and later)
+### Marketplace
 
 [![Open this repository in your Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=paganl&repository=ha-multisplit&category=integration)
 
 The button opens this repository in your own Home Assistant. Install it, then
 restart Home Assistant.
 
-It is not in the Marketplace catalog yet, so Home Assistant treats it as a
-custom repository: you are asked to sign in with GitHub and to accept a warning
-that the repository has not been reviewed. Without the button, open
-Settings → Marketplace → **Add from link** and enter
-`https://github.com/paganl/ha-multisplit`.
-
-### HACS (before 2026.11)
-
-Use the button above, or add this repository as a custom repository
-(HACS → ⋮ → Custom repositories), category **Integration**, then install and
-restart Home Assistant.
+It was accepted into the Marketplace catalog on 29 November 2026, so once the
+catalog refresh has picked it up you can also find it by searching
+Settings → Marketplace for **Multi-split climate control**. Until then the
+button is the quickest route, or Settings → Marketplace → **Add from link**
+with `https://github.com/paganl/ha-multisplit`, which installs the same thing.
 
 ### Manually
 
 Copy `custom_components/multisplit` into your Home Assistant `custom_components`
-directory and restart.
+directory and restart. Nothing checks the minimum Home Assistant version on
+this path — see Requirements.
 
 ### Then
 
@@ -626,9 +635,9 @@ for an answer from something that has been deleted. There is nothing to
 request now: a room that wants the other mode accumulates weight until it
 wins.
 
-It is **not** installed by HACS, which only copies `custom_components/`, and it
-could not be: HACS treats a repository as one category, so a Lovelace card
-would need a repository of its own. If it is on your system it was copied to
+It is **not** installed by the Marketplace, which only copies
+`custom_components/`, and it could not be: the catalog treats a repository as
+one category, so a Lovelace card would need a repository of its own. If it is on your system it was copied to
 `config/www/` by hand. Remove the card from the dashboard, delete its entry
 under Settings → Dashboards → Resources, and delete the file.
 
