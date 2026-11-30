@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.8.2 — 2026-11-30
+
+The first release since the repository was accepted into the Marketplace
+catalog, which makes the version numbers and the README load-bearing in a way
+they were not when every user had typed the URL.
+
+**Changed**
+
+- **The declared minimum Home Assistant version is 2026.11.0**, up from
+  2024.7.0. The old figure was the oldest version whose APIs the code uses,
+  which made it a statement about what the integration was written for rather
+  than what anyone had run it on — nothing below 2026.10 has ever been
+  tested. The Marketplace enforces the new figure before it will install or
+  update, so an installation on anything older stops being offered updates.
+
+  It does not gate a manual copy into `custom_components`, and 2026.10 is
+  known to work, so that path still loads. Unsupported rather than blocked —
+  which is also why the climate compatibility swap added in 0.8.1 stays until
+  2027.11 ([#18](https://github.com/paganl/ha-multisplit/issues/18)).
+
+  One gap is worth knowing about: CI runs against the Home Assistant pinned
+  by `pytest-homeassistant-custom-component`, currently 2026.10.4, because no
+  release of that harness pins 2026.11 yet. The declared floor rests on a
+  by-hand check against 2026.11.3 until it does.
+
+**Documentation**
+
+- **The documentation still described the 0.7 configuration model.** The
+  README's Configuration and Upgrading sections, the `reload` service
+  description and the header on exported YAML all said that Configure writes
+  `questionnaire.yaml` and regenerates `multisplit.yaml`. Since 0.8 the
+  answers live in the config entry and `reload` re-reads no file, so the
+  advice to edit the configuration by hand and then reload did nothing
+  whatsoever.
+
+  The exported header matters most of the six places: `export_config` stamps
+  it onto the YAML a user gets back, where it pointed at a
+  `questionnaire.yaml` and a `tools/build_config.py` that exist only in this
+  repository. `render_readme` makes the README the integration's
+  documentation page inside Home Assistant, so it is what someone browsing
+  the catalog reads before installing.
+
+- The installation section no longer offers HACS before 2026.11, which the
+  new floor rules out, and no longer says the repository is absent from the
+  catalog.
+
+**Release process**
+
+- **A tag push whose `manifest.json` disagrees with the tag now fails CI.**
+  The Marketplace reads the newest release's tag as the version available and
+  the manifest as the version installed, so a mismatch gives every user an
+  update that reinstalls and never clears. It runs after the tag exists, so
+  it detects rather than prevents; `AGENT.md` says so.
+
+**Internal**
+
+- Removed `_config_path`, left behind when the configuration moved into the
+  config entry.
+
 ## 0.8.1 — 2026-11-29
 
 **Fixed**
