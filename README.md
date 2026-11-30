@@ -49,30 +49,34 @@ untrue — and a room that cannot have what it asked for should be able to say
 
 | | |
 | --- | --- |
-| **Home Assistant** | **2026.11.0** or newer. The Marketplace enforces this before it will install or update. |
+| **Home Assistant** | **2026.10.4** or newer — the version CI tests against. Enforced before install or update. |
 | **Python** | Whatever Home Assistant runs on. The decision layer is tested on 3.12 and 3.13. |
 | **Dependencies** | `frontend` and `http`, both built in. No external packages, no cloud account, nothing to log in to. |
-| **Marketplace** | Only for installing. Once installed the integration does not use it. |
+| **Marketplace or HACS** | Only for installing. Once installed the integration does not use it. |
 
-**Why 2026.11.0.** Releases before 0.8.2 declared 2024.7.0, which is the
-oldest version whose Home Assistant APIs this code actually uses — a
-statement about what the integration was *written* for, across a two-year
-window none of it had ever been run on. The declared minimum is now a version
-that has been exercised instead.
+**Why that exact number.** It is the Home Assistant that CI runs the full
+suite against — the version pinned by
+`pytest-homeassistant-custom-component`, which is how the Home Assistant
+fixtures are obtained. The declared minimum and the tested minimum are
+therefore the same thing, and the number moves only when the tested one does.
 
-**The gap in that, stated plainly.** CI runs the full suite against the Home
-Assistant pinned by `pytest-homeassistant-custom-component`, currently
-**2026.10.4**, because no release of that harness pins 2026.11 yet. So the
-automated evidence sits one minor version *below* the declared floor, which
-rests on a by-hand check against **2026.11.3** until the harness catches up.
-The practical risk is small — 2026.11's one change that touches this
-integration is the climate rename below, and both sides of it are handled —
-but it is not the same as a tested floor.
+Releases up to 0.8.1 declared 2024.7.0, which was the oldest version whose
+APIs this code uses: a statement about what the integration was *written*
+for, across a two-year window none of it had ever been run on. 0.8.2 went the
+other way and declared 2026.11.0, which nothing automated could reach,
+because no release of the fixture package pins 2026.11 — so that floor rested
+on one by-hand check. Neither is as useful as a floor you can point at a
+green build for.
 
-**A manual install is not gated.** `hacs.json` is read by the Marketplace,
-not by Home Assistant, so copying the integration in by hand on an older
-version still loads, and 2026.10 in particular is known to work. That path is
-unsupported rather than blocked.
+**Newer versions are checked, not guessed at.** 2026.11.3 is verified by hand
+each release: every module imports, and the climate members are the ones that
+version reads. What is not automated is the full suite above 2026.10.4, and
+that waits on the fixture package, which cannot run against 2026.11 yet —
+it imports private Home Assistant internals that 2026.11 removed.
+
+**A manual install is not gated at all.** `hacs.json` is read by the
+Marketplace and by HACS, not by Home Assistant, so copying the integration
+into `custom_components` by hand bypasses the check entirely.
 
 **2026.11 changed the climate API.** Home Assistant renamed the climate
 temperature properties with a `native_` prefix in 2026.11 and removes the old
@@ -81,8 +85,8 @@ running version reads, so both sides of that change work and neither logs a
 deprecation warning. On 0.8.0 and earlier, Home Assistant 2026.11 logs three
 warnings per room at startup; they are harmless, and upgrading clears them.
 
-The swap stays until 2027.11 even though the declared floor no longer needs
-it, because a manual install on 2026.10 still does. Tracked in
+The swap is required while the floor is below 2026.11, and stays until
+2027.11 regardless. Tracked in
 [#18](https://github.com/paganl/ha-multisplit/issues/18).
 
 **Upgrading from 0.7.x** imports the `multisplit.yaml` the installation is
@@ -103,6 +107,13 @@ catalog refresh has picked it up you can also find it by searching
 Settings → Marketplace for **Multi-split climate control**. Until then the
 button is the quickest route, or Settings → Marketplace → **Add from link**
 with `https://github.com/paganl/ha-multisplit`, which installs the same thing.
+
+### HACS, before 2026.11
+
+The Marketplace only exists from 2026.11; before that the same catalog is
+reached through HACS. The button above works there too, or add this
+repository under HACS → ⋮ → **Custom repositories** with category
+**Integration**, then install and restart.
 
 ### Manually
 
