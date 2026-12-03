@@ -10,19 +10,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import measurement
-from .const import DOMAIN
-from .coordinator import MultisplitCoordinator
+from .coordinator import MultisplitConfigEntry
 from .telemetry import observed_overshoot
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: MultisplitConfigEntry
 ) -> dict[str, Any]:
-    coordinator: MultisplitCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     config = coordinator.config
 
     overshoot = observed_overshoot(coordinator.telemetry.recent)

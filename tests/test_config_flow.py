@@ -198,6 +198,48 @@ async def test_a_file_in_the_configuration_directory_is_offered(
     assert result["options"][configuration.ANSWERS] == _answers()
 
 
+async def test_a_file_that_is_not_valid_is_not_imported(hass: HomeAssistant) -> None:
+    """The file is validated through the real loader before an entry is made
+    from it; one that would not start says what is wrong instead."""
+    incomplete = {key: value for key, value in _answers().items() if key != "outdoor_sensor"}
+    broken = _answers()
+    broken["rooms"][0]["group"] = "nowhere"
+
+    for found in (incomplete, broken):
+        with patch(
+            "custom_components.multisplit.config_flow.import_from_disk",
+            return_value=(found, "multisplit.yaml"),
+        ):
+            result = await hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": config_entries.SOURCE_USER}
+            )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"import": True}
+            )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "found"
+        assert result["errors"] == {"base": "invalid_config"}
+        assert result["description_placeholders"]["summary"]
+        hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+async def test_the_outdoor_sensor_has_to_be_answered(hass: HomeAssistant) -> None:
+    with patch("custom_components.multisplit.config_flow.import_from_disk", return_value=({}, None)):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "essentials"
+        assert result["errors"] == {"base": "required"}
+
+        # And the flow recovers once it is.
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"outdoor_sensor": "sensor.outdoor"}
+        )
+        assert result["step_id"] == "group"
+
+
 async def test_declining_the_file_falls_through_to_the_questions(
     hass: HomeAssistant,
 ) -> None:

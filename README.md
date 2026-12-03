@@ -139,6 +139,27 @@ this path — see Requirements.
    unit is commanded. Leave it there until you have compared what it would
    have done against what your existing automations actually did.
 
+### Removing it
+
+1. Settings → Devices & services → Multi-split climate control → ⋮ →
+   **Delete**. That stops the controller and removes its devices and
+   entities. It commands nothing on the way out: every unit stays in
+   whatever state it was last given, so set them how you want them left —
+   or hand them back to your own automations — first.
+2. Uninstall it under Settings → Marketplace (or HACS, before 2026.11), or
+   delete the `custom_components/multisplit` directory if you copied it by
+   hand. Then restart Home Assistant.
+3. Take any `custom:multisplit-schedule-card` off your dashboards. The card
+   is served by the integration, so there is no resource entry to delete.
+
+Two things are deliberately left behind, because they are yours rather than
+the integration's: the telemetry file in the configuration directory
+(`multisplit-telemetry.jsonl` unless you renamed it, and its `.1` rotation),
+and any `multisplit.yaml` or `questionnaire.yaml` you put there yourself.
+Delete them if you do not want them. Schedules and overrides are kept in
+`.storage/multisplit.state` in the configuration directory, and can be
+deleted the same way.
+
 ## Configuration
 
 The configuration lives in the config entry, where Home Assistant keeps it,
@@ -557,12 +578,19 @@ happening.
 
 | Service | What it does |
 | --- | --- |
-| `multisplit.explain` | everything the system believes right now, and why — including the solar surplus state |
-| `multisplit.set_schedule` | replace days of a room's weekly schedule (owner or admin) |
-| `multisplit.set_room_target` | override a room's target, optionally until a time |
-| `multisplit.set_away` | rooms (or the whole house) to the away setback and back, optionally until a time |
-| `multisplit.clear_override` | back to the schedule or default |
-| `multisplit.reload` | restart the controller without restarting Home Assistant |
+| `multisplit.explain` | everything the system believes right now, and why — including the solar surplus state. Returns a response; `room` narrows it to one room |
+| `multisplit.set_schedule` | replace days of a room's weekly schedule (owner or admin): `room`, `days`, and `marks` as a list of `at` and `temperature` |
+| `multisplit.set_room_target` | override a room's target: `room`, `temperature`, and optionally `until` |
+| `multisplit.set_away` | rooms (or the whole house) to the away setback and back: `away`, optionally `room` and, with rooms, `until` |
+| `multisplit.clear_override` | drop a room's override, back to the schedule or default: `room` |
+| `multisplit.resume_schedule` | put a room straight back on its schedule: drops its override and takes it out of room away. The house-wide away switch is left alone: `room` |
+| `multisplit.export_config` | return the live configuration as commented YAML, for version control or a second installation. Takes nothing and writes nothing |
+| `multisplit.import_config` | replace the configuration with the `multisplit.yaml` or `questionnaire.yaml` in the configuration directory, and restart the controller (admin) |
+| `multisplit.reload` | restart the controller without restarting Home Assistant (admin) |
+
+The services are registered when Home Assistant starts and stay registered.
+Called while the integration is not running — not set up, disabled, or failed
+to start — they say so rather than doing nothing.
 
 ## How it is put together
 

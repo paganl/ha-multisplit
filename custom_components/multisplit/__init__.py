@@ -27,11 +27,16 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from . import measurement
@@ -66,7 +71,7 @@ from .const import (
     group_device_id,
     room_device_id,
 )
-from .coordinator import MultisplitCoordinator
+from .coordinator import MultisplitConfigEntry, MultisplitCoordinator
 from .core.config import ConfigError, SystemConfig
 from .core.schedule import DAYS, Mark, parse_time
 from .core.naming import describe_missing
@@ -130,8 +135,23 @@ SET_SCHEDULE_SCHEMA = vol.Schema(
 )
 EXPLAIN_SCHEMA = vol.Schema({vol.Optional(ATTR_ROOM): cv.string})
 
+#: Set up from the UI only; there is nothing to read from configuration.yaml.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the services, once, for as long as Home Assistant runs.
+
+    Here rather than in ``async_setup_entry`` so that they exist whether or
+    not the entry is loaded: an automation that calls one while the entry is
+    being reloaded, or has failed to set up, is then told why it did nothing
+    instead of being told the service does not exist.
+    """
+    _async_register_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: MultisplitConfigEntry) -> bool:
     """Read the configuration, start the coordinator, publish the entities."""
     spec = await hass.async_add_executor_job(load_spec)
     answers = answers_of(entry)
@@ -174,12 +194,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     coordinator.async_watch_sources()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
-    _async_register_services(hass)
     await _async_register_card(hass)
 
     _async_check_entities_later(hass, entry, config)
@@ -355,29 +374,13 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-    if coordinator is not None:
-        # A schedule saved in the last couple of seconds is still waiting in
-        # the delayed save; a reload would otherwise read the file without it.
-        await coordinator.store.async_flush()
-    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
-        if not hass.data[DOMAIN]:
-            for service in (
-                SERVICE_RELOAD,
-                SERVICE_EXPLAIN,
-                SERVICE_SET_ROOM_TARGET,
-                SERVICE_CLEAR_OVERRIDE,
-                SERVICE_RESUME_SCHEDULE,
-                SERVICE_SET_SCHEDULE,
-                SERVICE_SET_AWAY,
-                SERVICE_EXPORT_CONFIG,
-                SERVICE_IMPORT_CONFIG,
-            ):
-                hass.services.async_remove(DOMAIN, service)
-    return unloaded
+async def async_unload_entry(hass: HomeAssistant, entry: MultisplitConfigEntry) -> bool:
+    # A schedule saved in the last couple of seconds is still waiting in the
+    # delayed save; a reload would otherwise read the file without it.
+    await entry.runtime_data.store.async_flush()
+    # The services stay registered: they belong to the integration, not to
+    # the entry, and say so themselves when there is no entry to act on.
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -385,7 +388,15 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 def _coordinators(hass: HomeAssistant) -> list[MultisplitCoordinator]:
-    return list(hass.data.get(DOMAIN, {}).values())
+    """The running controllers. Raises when there is none to act on."""
+    entries: list[MultisplitConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(
+            "Multi-split climate control is not running: it is either not set "
+            "up, disabled, or failed to start. Check Settings > Devices & "
+            "services."
+        )
+    return [entry.runtime_data for entry in entries]
 
 
 def _resolve(hass: HomeAssistant, room: str) -> MultisplitCoordinator:
@@ -398,10 +409,8 @@ def _resolve(hass: HomeAssistant, room: str) -> MultisplitCoordinator:
     raise HomeAssistantError(f"unknown room {room!r}; configured rooms are {known}")
 
 
+@callback
 def _async_register_services(hass: HomeAssistant) -> None:
-    if hass.services.has_service(DOMAIN, SERVICE_RELOAD):
-        return
-
     async def reload(call: ServiceCall) -> None:
         """Restart the controller without restarting Home Assistant."""
         for entry in hass.config_entries.async_entries(DOMAIN):

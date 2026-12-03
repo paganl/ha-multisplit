@@ -13,25 +13,27 @@ across restarts.
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import MultisplitCoordinator
+from .coordinator import MultisplitConfigEntry, MultisplitCoordinator
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: MultisplitConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: MultisplitCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities([AwaySwitch(coordinator)])
 
 
 class AwaySwitch(CoordinatorEntity[MultisplitCoordinator], SwitchEntity):
     """The house is empty: every room to its setback."""
 
+    # Deliberately on no device: it belongs to the house, not to an outdoor
+    # unit or a room, and an entity with no device keeps its name exactly as
+    # written -- so neither the name nor the entity id moves.
+    _attr_has_entity_name = True
     _attr_icon = "mdi:home-export-outline"
     _attr_name = "Multi-split away"
 

@@ -386,6 +386,12 @@ def render_translations(questionnaire: dict) -> dict:
                         "multisplit.export_config writes it back out."
                     ),
                     "data": {"import": "Use it"},
+                    "data_description": {
+                        "import": (
+                            "On: start from the answers in that file. Off: "
+                            "answer the questions here and leave the file alone."
+                        )
+                    },
                 },
                 "essentials": essentials_form,
                 "group": group_form,

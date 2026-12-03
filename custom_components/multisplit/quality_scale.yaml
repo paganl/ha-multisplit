@@ -1,0 +1,91 @@
+# Home Assistant's Integration Quality Scale, self-assessed.
+#
+# A custom integration is not reviewed by the Home Assistant project, so
+# nothing here is awarded by anyone: it is this repository's own record of
+# which rules it meets, and why it claims an exemption where it does.
+# https://developers.home-assistant.io/docs/core/integration-quality-scale/
+#
+# Bronze is complete as of 0.8.4. Above Bronze, only the rules that are
+# plainly met are marked; the rest have not been assessed yet.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: done
+    comment: >-
+      The interval is the configured tick. Nothing is polled over a network:
+      a cycle reads Home Assistant's own state machine, and state changes of
+      the watched entities trigger a refresh between ticks.
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: exempt
+    comment: There are no requirements; the integration uses only what Home Assistant ships.
+  docs-actions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup:
+    status: exempt
+    comment: >-
+      Entities subscribe to nothing themselves. They are coordinator
+      entities, and the coordinator tracks the source entities.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: >-
+      There is no device or service to connect to. The flow validates the
+      answers through the same loader that setup uses before creating the
+      entry.
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: todo
+  config-entry-unloading: done
+  docs-configuration-parameters: todo
+  docs-installation-parameters: todo
+  entity-unavailable: todo
+  integration-owner: done
+  log-when-unavailable: todo
+  parallel-updates: todo
+  reauthentication-flow: todo
+  test-coverage: todo
+
+  # Gold
+  devices: todo
+  diagnostics: done
+  discovery-update-info: todo
+  discovery: todo
+  docs-data-update: todo
+  docs-examples: todo
+  docs-known-limitations: todo
+  docs-supported-devices: todo
+  docs-supported-functions: todo
+  docs-troubleshooting: todo
+  docs-use-cases: todo
+  dynamic-devices: todo
+  entity-category: todo
+  entity-device-class: todo
+  entity-disabled-by-default: todo
+  entity-translations: todo
+  exception-translations: todo
+  icon-translations: todo
+  reconfiguration-flow: todo
+  repair-issues: todo
+  stale-devices: todo
+
+  # Platinum
+  async-dependency: todo
+  inject-websession: todo
+  strict-typing: todo
