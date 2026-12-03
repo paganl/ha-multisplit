@@ -31,21 +31,19 @@ from homeassistant.components.climate import (
     HVACAction,
     HVACMode,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
-from .coordinator import MultisplitCoordinator
+from .coordinator import MultisplitConfigEntry, MultisplitCoordinator
 from .core.model import HEAT
 from .entity import MultisplitRoomEntity
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: MultisplitConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: MultisplitCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities(RoomClimate(coordinator, room.key) for room in coordinator.config.rooms)
 
 

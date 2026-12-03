@@ -40,8 +40,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          # Home Assistant 2026.3 and later need Python 3.14. On 3.13 pip
+          # quietly resolves to the last release that supports it -- 2026.2 --
+          # and the suite then runs against a version below the declared
+          # minimum without saying so.
+          python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component home-assistant-frontend
+      - name: the Home Assistant under test is at least the declared minimum
+        run: |
+          python - <<'PY'
+          import json
+          from awesomeversion import AwesomeVersion
+          from homeassistant.const import __version__
+          floor = json.load(open("hacs.json"))["homeassistant"]
+          print("testing against", __version__, "- declared minimum", floor)
+          assert AwesomeVersion(__version__) >= AwesomeVersion(floor), (
+              f"Home Assistant {__version__} is older than the declared minimum {floor}"
+          )
+          PY
       - name: every module imports against the installed Home Assistant
         run: |
           python - <<'PY'

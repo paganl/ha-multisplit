@@ -50,11 +50,17 @@ _LOGGER = logging.getLogger(__name__)
 #: over an hour of backlog, which is far longer than any plausible stall.
 _MAX_BUFFERED = 240
 
+#: The config entry, typed by what setup stores on it. The coordinator is the
+#: only runtime object there is, so it is the runtime data.
+type MultisplitConfigEntry = ConfigEntry[MultisplitCoordinator]
+
 
 class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
     """Runs one cycle of the system."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, config: SystemConfig) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: MultisplitConfigEntry, config: SystemConfig
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,

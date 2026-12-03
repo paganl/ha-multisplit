@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.8.4 — 2026-12-03
+
+Brings the integration up to the **Bronze** tier of Home Assistant's
+[Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/).
+The tier is self-assessed — Home Assistant does not review custom
+integrations — and `custom_components/multisplit/quality_scale.yaml` records
+each rule, and the reason for each exemption.
+
+**Fixed**
+
+- **"Remove this one" now removes the room or outdoor unit.** Under
+  Configure → Rooms (or Outdoor units) → Change, ticking it saved the record
+  back unchanged. For the same reason, changing a record's key left the old
+  record in place beside the new one; it now replaces it.
+- **An outdoor unit can be added after setup.** Configure → Outdoor units →
+  Add was always refused: a unit with no rooms is not a valid configuration,
+  and every save is validated. It now goes straight on to the room form with
+  the new unit chosen, and saves the unit and its first room together.
+- **A room's temperature sensors can be left empty**, as the field's help
+  has always said. The form dropped the empty list and the loader then
+  reported the key as missing; it is now stored as an explicit empty list,
+  during setup as well as under Configure.
+- The README and `dashboard.yaml` named the away switch
+  `switch.multisplit_away`. A new installation gets
+  `switch.multi_split_away`; an existing one keeps whatever it has.
+
+**Changed**
+
+- **The services are registered when Home Assistant starts, and stay.**
+  They used to appear when the integration finished setting up and vanish
+  when it was unloaded, so an automation that ran during a reload, or after a
+  failed start, was told the service did not exist. Now it is told that
+  Multi-split climate control is not running. Nothing changes while it is
+  running.
+- The setup form that offers an existing `multisplit.yaml` explains what its
+  one switch does.
+- The README documents how to remove the integration and what it leaves
+  behind, lists all nine services — `resume_schedule`, `export_config`
+  and `import_config` were missing from the table — and describes Configure
+  as it actually is: the menu is Sensors, Rooms, Outdoor units and Advanced.
+
+**Internal**
+
+- The coordinator is kept on the config entry (`entry.runtime_data`) rather
+  than in `hass.data`, and the away switch declares `has_entity_name`. It is
+  on no device, so neither its name nor its entity id changes.
+- The setup and options flows are now fully covered by tests, and setting an
+  entry up, the services and unloading are tested against a real Home
+  Assistant for the first time.
+- **CI's integration job was running against Home Assistant 2026.2, not
+  2026.10.** It asked for Python 3.13, which Home Assistant dropped in
+  2026.3, so pip resolved to the newest release that would still install.
+  Nothing failed because nothing in the suite set an entry up; the first
+  test that did hit `via_device_id`, which 2026.2 does not have. The job now
+  uses Python 3.14 and fails if the Home Assistant it installed is older
+  than the minimum `hacs.json` declares.
+
 ## 0.8.3 — 2026-11-30
 
 **Changed**

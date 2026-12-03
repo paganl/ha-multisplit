@@ -158,6 +158,13 @@ def _record(question: dict, user_input: dict) -> dict:
     record: dict = {}
     for field in question["fields"]:
         value = _value(field, user_input.get(field["name"]))
+        if value is None and field.get("type") == "entity" and field.get("multiple"):
+            # An emptied list of entities is an answer -- "none" -- and the
+            # loader wants it said: a missing key is an error there, so that
+            # nothing is ever defaulted silently. Dropping it made the form
+            # refuse the very thing its help text offers.
+            record[field["name"]] = []
+            continue
         if value is None:
             if not field.get("optional"):
                 raise AnswerError(f"{field.get('label', field['name'])} is required")
@@ -421,17 +428,22 @@ class MultisplitOptionsFlow(OptionsFlow, _Collect):
         return await self._pick("groups", "group")
 
     async def _pick(self, key: str, step: str) -> ConfigFlowResult:
-        self._editing = key
+        # Nothing chosen yet: "add" from this menu means a new record.
+        self._editing = None
         existing = [item["key"] for item in self._records(key)]
         return self.async_show_menu(
             step_id=key, menu_options=[f"edit_{step}", f"add_{step}"] if existing else [f"add_{step}"]
         )
 
+    # Adding and editing share a form, and so a step. The submission comes
+    # back here either way, so which record it is for has to be remembered:
+    # without it "Remove this one" removed nothing, and changing a key left
+    # the old record behind beside the new one.
     async def async_step_add_room(self, user_input=None) -> ConfigFlowResult:
-        return await self._one("rooms", "add_room", None, user_input)
+        return await self._one("rooms", "add_room", self._editing, user_input)
 
     async def async_step_add_group(self, user_input=None) -> ConfigFlowResult:
-        return await self._one("groups", "add_group", None, user_input)
+        return await self._one("groups", "add_group", self._editing, user_input)
 
     async def async_step_edit_room(self, user_input=None) -> ConfigFlowResult:
         return await self._choose("rooms", "room", user_input)
@@ -488,6 +500,22 @@ class MultisplitOptionsFlow(OptionsFlow, _Collect):
 
         keep = which or record["key"]
         self.answers[key] = [r for r in records if r["key"] != keep] + [record]
+
+        if key == "groups" and not any(
+            room.get("group") == record["key"] for room in self._records("rooms")
+        ):
+            # An outdoor unit nobody is on is not a valid configuration, so
+            # saving here would always be refused. Ask for its first room
+            # instead, and save the two together -- the order setup asks in.
+            self._editing = None
+            return self.async_show_form(
+                step_id="add_room",
+                data_schema=_schema(
+                    self._questions()["rooms"]["fields"],
+                    {"group": record["key"]},
+                    self._group_keys(),
+                ),
+            )
         return await self._save(step, _schema(question["fields"], record, groups))
 
     # -- everything that has a default ---------------------------------

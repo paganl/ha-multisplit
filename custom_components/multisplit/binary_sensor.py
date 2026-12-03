@@ -8,20 +8,18 @@ lockout thresholds are.
 from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
-from .coordinator import MultisplitCoordinator
+from .coordinator import MultisplitConfigEntry, MultisplitCoordinator
 from .core.model import COOL, HEAT
 from .entity import MultisplitEntity
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: MultisplitConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: MultisplitCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities(
         ModeAllowedSensor(coordinator, group.key, mode)
         for group in coordinator.config.groups

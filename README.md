@@ -139,14 +139,47 @@ this path — see Requirements.
    unit is commanded. Leave it there until you have compared what it would
    have done against what your existing automations actually did.
 
+### Removing it
+
+1. Settings → Devices & services → Multi-split climate control → ⋮ →
+   **Delete**. That stops the controller and removes its devices and
+   entities. It commands nothing on the way out: every unit stays in
+   whatever state it was last given, so set them how you want them left —
+   or hand them back to your own automations — first.
+2. Uninstall it under Settings → Marketplace (or HACS, before 2026.11), or
+   delete the `custom_components/multisplit` directory if you copied it by
+   hand. Then restart Home Assistant.
+3. Take any `custom:multisplit-schedule-card` off your dashboards. The card
+   is served by the integration, so there is no resource entry to delete.
+
+Two things are deliberately left behind, because they are yours rather than
+the integration's: the telemetry file in the configuration directory
+(`multisplit-telemetry.jsonl` unless you renamed it, and its `.1` rotation),
+and any `multisplit.yaml` or `questionnaire.yaml` you put there yourself.
+Delete them if you do not want them. Schedules and overrides are kept in
+`.storage/multisplit.state` in the configuration directory, and can be
+deleted the same way.
+
 ## Configuration
 
 The configuration lives in the config entry, where Home Assistant keeps it,
 and not in a file. **Configure** — Settings → Devices & services →
-Multi-split climate — is how to change it: every question is a form field
-carrying its default and the reasoning for the number, grouped as
-Essentials, Rooms, Groups and Advanced. Saving restarts the controller.
+Multi-split climate control — is how to change it: every question is a form
+field carrying its default and the reasoning for the number, grouped as
+Sensors, Rooms, Outdoor units and Advanced. Saving restarts the controller.
 Nothing on disk is read or written.
+
+- **Rooms** and **Outdoor units** each offer *Change* and *Add*. Changing one
+  opens the same form with a **Remove this one** switch at the bottom.
+- **Adding an outdoor unit asks for its first room straight away**, and saves
+  the two together: a unit nobody is on is not a valid configuration. For the
+  same reason a unit cannot be removed while rooms are still on it — move or
+  remove the rooms first.
+- A room's **Room temperature** list can be left empty; the room then falls
+  back to the indoor unit's own sensor, which reads warm while heating.
+- Every save validates the whole configuration first. If it would not
+  start, the form says what is wrong and nothing is saved.
+- Under **Advanced**, clearing a field puts it back to the shipped default.
 
 No threshold, curve, entity id or room name appears in the Python. The
 questions ship as `spec.yaml` inside the integration: each one in the words
@@ -302,7 +335,7 @@ Changes are kept until **Save schedule**; *Discard changes* drops them.
 **Who may edit.** A room's owners may edit that room; administrators may edit
 every room. A room with no owner is admins-only, and everyone else sees the
 schedule read-only. Owners are set per room in the questionnaire's rooms list —
-in Home Assistant, Configure → *Outdoor units and rooms* — as a Home Assistant
+in Home Assistant, Configure → Rooms → *Schedule owner* — as a Home Assistant
 user name or id, or a list for a shared room:
 
 ```yaml
@@ -336,7 +369,7 @@ them either. A thermostat turned by hand is held to the same range.
 3. **the room's schedule**;
 4. **the default target**, for a room with no schedule yet.
 
-**Away.** `switch.multisplit_away` sets every room to the away target. Flip
+**Away.** `switch.multi_split_away` sets every room to the away target. Flip
 it from the card, the dashboard or a presence automation; it survives
 restarts. Switching it either way clears manual overrides, so a tweak from the
 morning does not hold one room warm all the time the house is empty. A room
@@ -545,7 +578,7 @@ wall.
 | `binary_sensor.<group>_<mode>_allowed` | whether the weather permits it, with `reason` |
 | `sensor.<room>_overshoot` | measured minus target, with statistics kept — the raw material for refitting the cut-off |
 | `sensor.<group>_divergence` | how many units are not set the way the plan says |
-| `switch.multisplit_away` | away mode for the whole house |
+| `switch.multi_split_away` | away mode for the whole house. The schedule card finds it by itself, whatever it has been renamed to |
 
 The room thermostat offers only **auto** and **off**, not heat and cool. A
 room cannot choose heating while the outdoor unit is cooling, so a mode picker
@@ -557,12 +590,19 @@ happening.
 
 | Service | What it does |
 | --- | --- |
-| `multisplit.explain` | everything the system believes right now, and why — including the solar surplus state |
-| `multisplit.set_schedule` | replace days of a room's weekly schedule (owner or admin) |
-| `multisplit.set_room_target` | override a room's target, optionally until a time |
-| `multisplit.set_away` | rooms (or the whole house) to the away setback and back, optionally until a time |
-| `multisplit.clear_override` | back to the schedule or default |
-| `multisplit.reload` | restart the controller without restarting Home Assistant |
+| `multisplit.explain` | everything the system believes right now, and why — including the solar surplus state. Returns a response; `room` narrows it to one room |
+| `multisplit.set_schedule` | replace days of a room's weekly schedule (owner or admin): `room`, `days`, and `marks` as a list of `at` and `temperature` |
+| `multisplit.set_room_target` | override a room's target: `room`, `temperature`, and optionally `until` |
+| `multisplit.set_away` | rooms (or the whole house) to the away setback and back: `away`, optionally `room` and, with rooms, `until` |
+| `multisplit.clear_override` | drop a room's override, back to the schedule or default: `room` |
+| `multisplit.resume_schedule` | put a room straight back on its schedule: drops its override and takes it out of room away. The house-wide away switch is left alone: `room` |
+| `multisplit.export_config` | return the live configuration as commented YAML, for version control or a second installation. Takes nothing and writes nothing |
+| `multisplit.import_config` | replace the configuration with the `multisplit.yaml` or `questionnaire.yaml` in the configuration directory, and restart the controller (admin) |
+| `multisplit.reload` | restart the controller without restarting Home Assistant (admin) |
+
+The services are registered when Home Assistant starts and stay registered.
+Called while the integration is not running — not set up, disabled, or failed
+to start — they say so rather than doing nothing.
 
 ## How it is put together
 
