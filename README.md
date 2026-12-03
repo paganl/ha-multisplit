@@ -164,10 +164,22 @@ deleted the same way.
 
 The configuration lives in the config entry, where Home Assistant keeps it,
 and not in a file. **Configure** — Settings → Devices & services →
-Multi-split climate — is how to change it: every question is a form field
-carrying its default and the reasoning for the number, grouped as
-Essentials, Rooms, Groups and Advanced. Saving restarts the controller.
+Multi-split climate control — is how to change it: every question is a form
+field carrying its default and the reasoning for the number, grouped as
+Sensors, Rooms, Outdoor units and Advanced. Saving restarts the controller.
 Nothing on disk is read or written.
+
+- **Rooms** and **Outdoor units** each offer *Change* and *Add*. Changing one
+  opens the same form with a **Remove this one** switch at the bottom.
+- **Adding an outdoor unit asks for its first room straight away**, and saves
+  the two together: a unit nobody is on is not a valid configuration. For the
+  same reason a unit cannot be removed while rooms are still on it — move or
+  remove the rooms first.
+- A room's **Room temperature** list can be left empty; the room then falls
+  back to the indoor unit's own sensor, which reads warm while heating.
+- Every save validates the whole configuration first. If it would not
+  start, the form says what is wrong and nothing is saved.
+- Under **Advanced**, clearing a field puts it back to the shipped default.
 
 No threshold, curve, entity id or room name appears in the Python. The
 questions ship as `spec.yaml` inside the integration: each one in the words
@@ -323,7 +335,7 @@ Changes are kept until **Save schedule**; *Discard changes* drops them.
 **Who may edit.** A room's owners may edit that room; administrators may edit
 every room. A room with no owner is admins-only, and everyone else sees the
 schedule read-only. Owners are set per room in the questionnaire's rooms list —
-in Home Assistant, Configure → *Outdoor units and rooms* — as a Home Assistant
+in Home Assistant, Configure → Rooms → *Schedule owner* — as a Home Assistant
 user name or id, or a list for a shared room:
 
 ```yaml
@@ -357,7 +369,7 @@ them either. A thermostat turned by hand is held to the same range.
 3. **the room's schedule**;
 4. **the default target**, for a room with no schedule yet.
 
-**Away.** `switch.multisplit_away` sets every room to the away target. Flip
+**Away.** `switch.multi_split_away` sets every room to the away target. Flip
 it from the card, the dashboard or a presence automation; it survives
 restarts. Switching it either way clears manual overrides, so a tweak from the
 morning does not hold one room warm all the time the house is empty. A room
@@ -566,7 +578,7 @@ wall.
 | `binary_sensor.<group>_<mode>_allowed` | whether the weather permits it, with `reason` |
 | `sensor.<room>_overshoot` | measured minus target, with statistics kept — the raw material for refitting the cut-off |
 | `sensor.<group>_divergence` | how many units are not set the way the plan says |
-| `switch.multisplit_away` | away mode for the whole house |
+| `switch.multi_split_away` | away mode for the whole house. The schedule card finds it by itself, whatever it has been renamed to |
 
 The room thermostat offers only **auto** and **off**, not heat and cool. A
 room cannot choose heating while the outdoor unit is cooling, so a mode picker

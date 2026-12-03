@@ -225,10 +225,9 @@ async def test_a_room_key_that_is_not_a_slug_is_refused(hass: HomeAssistant) -> 
 # -- outdoor units ---------------------------------------------------------
 
 
-async def test_an_outdoor_unit_with_no_rooms_is_refused(hass: HomeAssistant) -> None:
-    """A unit nobody is on is not a valid configuration, and the options flow
-    validates the whole of it on every save -- so a unit added here is
-    refused until a room is on it. Pinned so that it changes on purpose."""
+async def test_adding_an_outdoor_unit_asks_for_its_first_room(hass: HomeAssistant) -> None:
+    """A unit nobody is on is not a valid configuration, so the unit and its
+    first room are saved together -- the order setup asks in."""
     entry, flow_id = await _menu(hass)
     result = await _go(hass, flow_id, "groups")
     assert result["menu_options"] == ["edit_group", "add_group"]
@@ -236,9 +235,29 @@ async def test_an_outdoor_unit_with_no_rooms_is_refused(hass: HomeAssistant) -> 
 
     result = await _send(hass, flow_id, {"key": "b", "name": "Group B"})
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "invalid_config"}
-    assert "no rooms are assigned" in result["description_placeholders"]["problems"]
-    assert entry.options[ANSWERS] == _answers(), "nothing was saved"
+    assert result["step_id"] == "add_room"
+    assert not result.get("errors")
+    assert _defaults(result)["group"] == "b", "the new unit is already chosen"
+    assert entry.options[ANSWERS] == _answers(), "nothing is saved until the room is"
+
+    result = await _send(
+        hass,
+        flow_id,
+        {
+            "key": "bedroom",
+            "name": "Bedroom",
+            "group": "b",
+            "climate_entity": "climate.bedroom",
+            "temperature_sensors": ["sensor.bedroom"],
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    saved = result["data"][ANSWERS]
+    assert [group["key"] for group in saved["groups"]] == ["a", "b"]
+    assert [(room["key"], room["group"]) for room in saved["rooms"]] == [
+        ("office", "a"),
+        ("bedroom", "b"),
+    ]
 
 
 async def test_an_outdoor_unit_can_be_renamed(hass: HomeAssistant) -> None:
@@ -402,14 +421,13 @@ async def test_several_schedule_owners_round_trip(hass: HomeAssistant) -> None:
     assert _defaults(result)["owner"] == "Alex, Sam"
 
 
-async def test_a_room_with_its_temperature_sensors_emptied_is_refused(
+async def test_a_room_can_be_left_without_temperature_sensors(
     hass: HomeAssistant,
 ) -> None:
-    """What happens today, pinned so that it changes on purpose: the form
-    drops an emptied list, and the loader then reports the key as missing.
-    The field's own help says leaving it empty falls back to the indoor
-    unit's sensor, so one of the two is wrong -- see the 0.8.4 changelog."""
-    entry, flow_id = await _menu(hass)
+    """Emptying the list is an answer: the room falls back to the indoor
+    unit's own sensor. It is stored as an empty list, because the loader
+    treats a missing key as an error rather than defaulting it."""
+    _, flow_id = await _menu(hass)
     await _go(hass, flow_id, "rooms")
     await _go(hass, flow_id, "edit_room")
     await _send(hass, flow_id, {"which": "office"})
@@ -425,7 +443,5 @@ async def test_a_room_with_its_temperature_sensors_emptied_is_refused(
             "remove": False,
         },
     )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "invalid_config"}
-    assert "temperature_sensors" in result["description_placeholders"]["problems"]
-    assert entry.options[ANSWERS] == _answers(), "nothing was saved"
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][ANSWERS]["rooms"][0]["temperature_sensors"] == []

@@ -84,7 +84,7 @@ views:
       # Lists every multi-split room by itself; add `entities:` to choose.
       # "Follow schedule" puts the shown room back on its schedule, dropping
       # a thermostat setting or room away. Away for the whole house is
-      # switch.multisplit_away; the card shows a banner while it is on.
+      # switch.multi_split_away; the card shows a banner while it is on.
       # -------------------------------------------------------------------
       - type: custom:multisplit-schedule-card
 

@@ -158,6 +158,13 @@ def _record(question: dict, user_input: dict) -> dict:
     record: dict = {}
     for field in question["fields"]:
         value = _value(field, user_input.get(field["name"]))
+        if value is None and field.get("type") == "entity" and field.get("multiple"):
+            # An emptied list of entities is an answer -- "none" -- and the
+            # loader wants it said: a missing key is an error there, so that
+            # nothing is ever defaulted silently. Dropping it made the form
+            # refuse the very thing its help text offers.
+            record[field["name"]] = []
+            continue
         if value is None:
             if not field.get("optional"):
                 raise AnswerError(f"{field.get('label', field['name'])} is required")
@@ -493,6 +500,22 @@ class MultisplitOptionsFlow(OptionsFlow, _Collect):
 
         keep = which or record["key"]
         self.answers[key] = [r for r in records if r["key"] != keep] + [record]
+
+        if key == "groups" and not any(
+            room.get("group") == record["key"] for room in self._records("rooms")
+        ):
+            # An outdoor unit nobody is on is not a valid configuration, so
+            # saving here would always be refused. Ask for its first room
+            # instead, and save the two together -- the order setup asks in.
+            self._editing = None
+            return self.async_show_form(
+                step_id="add_room",
+                data_schema=_schema(
+                    self._questions()["rooms"]["fields"],
+                    {"group": record["key"]},
+                    self._group_keys(),
+                ),
+            )
         return await self._save(step, _schema(question["fields"], record, groups))
 
     # -- everything that has a default ---------------------------------

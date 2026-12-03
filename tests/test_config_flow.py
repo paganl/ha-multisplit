@@ -128,9 +128,9 @@ async def test_a_second_outdoor_unit_can_be_added(hass: HomeAssistant) -> None:
         assert options == ["a", "b"], "the room form offers the units just defined"
 
 
-async def test_a_room_on_an_unknown_unit_is_refused(hass: HomeAssistant) -> None:
-    """The real loader runs before the entry is created, so a configuration
-    that cannot start is never stored."""
+async def test_a_room_with_no_temperature_sensor_is_allowed(hass: HomeAssistant) -> None:
+    """It falls back to the indoor unit's own sensor, and is stored as an
+    explicit empty list: the loader treats a missing key as an error."""
     with patch("custom_components.multisplit.config_flow.import_from_disk", return_value=({}, None)):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -151,8 +151,52 @@ async def test_a_room_on_an_unknown_unit_is_refused(hass: HomeAssistant) -> None
                 "add_another": False,
             },
         )
-    # A room with no temperature sensor is allowed; the point is it validated.
-    assert result["type"] in (FlowResultType.CREATE_ENTRY, FlowResultType.FORM)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"][configuration.ANSWERS]["rooms"][0]["temperature_sensors"] == []
+
+
+async def test_an_outdoor_unit_left_without_rooms_is_refused(hass: HomeAssistant) -> None:
+    """The real loader runs before the entry is created, so a configuration
+    that cannot start is never stored -- and the flow recovers once it can."""
+    office = {
+        "name": "Office",
+        "climate_entity": "climate.office",
+        "temperature_sensors": ["sensor.office"],
+    }
+    with patch("custom_components.multisplit.config_flow.import_from_disk", return_value=({}, None)):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        flow_id = result["flow_id"]
+        await hass.config_entries.flow.async_configure(
+            flow_id, {"outdoor_sensor": "sensor.outdoor"}
+        )
+        await hass.config_entries.flow.async_configure(
+            flow_id, {"key": "a", "name": "Group A", "add_another": True}
+        )
+        await hass.config_entries.flow.async_configure(
+            flow_id, {"key": "b", "name": "Group B", "add_another": False}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {**office, "key": "office", "group": "a", "add_another": False}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "room"
+        assert result["errors"] == {"base": "invalid_config"}
+        assert "no rooms are assigned" in result["description_placeholders"]["problems"]
+
+        result = await hass.config_entries.flow.async_configure(
+            flow_id,
+            {
+                "key": "bedroom",
+                "name": "Bedroom",
+                "group": "b",
+                "climate_entity": "climate.bedroom",
+                "temperature_sensors": ["sensor.bedroom"],
+            },
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(result["options"][configuration.ANSWERS]["rooms"]) == 2
 
 
 async def test_a_required_field_left_blank_is_refused(hass: HomeAssistant) -> None:

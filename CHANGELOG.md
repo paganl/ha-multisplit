@@ -14,6 +14,17 @@ each rule, and the reason for each exemption.
   Configure → Rooms (or Outdoor units) → Change, ticking it saved the record
   back unchanged. For the same reason, changing a record's key left the old
   record in place beside the new one; it now replaces it.
+- **An outdoor unit can be added after setup.** Configure → Outdoor units →
+  Add was always refused: a unit with no rooms is not a valid configuration,
+  and every save is validated. It now goes straight on to the room form with
+  the new unit chosen, and saves the unit and its first room together.
+- **A room's temperature sensors can be left empty**, as the field's help
+  has always said. The form dropped the empty list and the loader then
+  reported the key as missing; it is now stored as an explicit empty list,
+  during setup as well as under Configure.
+- The README and `dashboard.yaml` named the away switch
+  `switch.multisplit_away`. A new installation gets
+  `switch.multi_split_away`; an existing one keeps whatever it has.
 
 **Changed**
 
@@ -26,8 +37,9 @@ each rule, and the reason for each exemption.
 - The setup form that offers an existing `multisplit.yaml` explains what its
   one switch does.
 - The README documents how to remove the integration and what it leaves
-  behind, and lists all nine services — `resume_schedule`, `export_config`
-  and `import_config` were missing from the table.
+  behind, lists all nine services — `resume_schedule`, `export_config`
+  and `import_config` were missing from the table — and describes Configure
+  as it actually is: the menu is Sensors, Rooms, Outdoor units and Advanced.
 
 **Internal**
 
@@ -44,18 +56,6 @@ each rule, and the reason for each exemption.
   test that did hit `via_device_id`, which 2026.2 does not have. The job now
   uses Python 3.14 and fails if the Home Assistant it installed is older
   than the minimum `hacs.json` declares.
-
-**Known, not changed here**
-
-- Configure → Outdoor units → Add is always refused, because a unit with no
-  rooms is not a valid configuration and the options flow validates on every
-  save. A second unit can only be added during first setup, or by
-  importing a file that has it.
-- A room's temperature sensors cannot be left empty in the form, although
-  the field's help says that falls back to the indoor unit's own sensor: the
-  form drops the empty list and the loader then reports the key as missing.
-
-Both are pinned by tests so that they change deliberately.
 
 ## 0.8.3 — 2026-11-30
 
