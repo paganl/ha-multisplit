@@ -8,6 +8,7 @@ nothing once it has gone.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -39,6 +40,7 @@ SERVICES = {
     "set_away",
     "export_config",
     "import_config",
+    "room_report",
 }
 
 
@@ -250,3 +252,129 @@ async def test_what_was_learned_survives_a_reload(hass: HomeAssistant, freezer) 
     assert float(hass.states.get(_cooldown_entity(hass, entry)).state) == pytest.approx(
         0.4, abs=0.02
     )
+
+
+# -- the report, as a service ----------------------------------------------
+
+
+def _telemetry(path, *, start, tau: float = 40.0) -> None:
+    """A day for the office: six hours heating from 18 to 21, twelve resting
+    with a known time constant. Ten minutes between records."""
+    import json
+    import math
+    from datetime import timedelta
+
+    def record(at, measured, unit):
+        return {
+            "at": at.isoformat(),
+            "outdoor": 5.0,
+            "applied": False,
+            "rooms": {
+                "office": {
+                    "mode": None,
+                    "unit": unit,
+                    "measured": measured,
+                    "stale": False,
+                    "source": "sensor.office",
+                    "intent": [20.0, 22.0],
+                    "unserved_minutes": 0,
+                    "window": False,
+                }
+            },
+        }
+
+    lines = []
+    for index in range(36):
+        lines.append(record(start + timedelta(minutes=10 * index), 18 + 3 * index / 36, "heat"))
+    rest = start + timedelta(hours=6)
+    for index in range(73):
+        lines.append(
+            record(
+                rest + timedelta(minutes=10 * index),
+                5 + 16 * math.exp(-(index / 6) / tau),
+                "off",
+            )
+        )
+    path.write_text(
+        "\n".join(json.dumps(line) for line in lines) + "\n{half a line", encoding="utf-8"
+    )
+
+
+async def test_the_room_report_reads_the_telemetry_file(hass: HomeAssistant, tmp_path) -> None:
+    from homeassistant.util import dt as dt_util
+
+    await _loaded_entry(hass)
+    start = dt_util.utcnow() - timedelta(days=2)
+    _telemetry(tmp_path / "multisplit-telemetry.jsonl", start=start)
+
+    report = await hass.services.async_call(
+        DOMAIN, "room_report", {}, blocking=True, return_response=True
+    )
+    assert report["files"] == ["multisplit-telemetry.jsonl"]
+    assert report["records"] >= 109
+    office = next(room for room in report["rooms"] if room["room"] == "office")
+    assert office["heating_percent"] == pytest.approx(100 * 6 / 18, abs=1)
+    assert office["warm_up_per_hour"] == pytest.approx(0.5, abs=0.02)
+    assert office["time_constant_hours"] == pytest.approx(40, rel=0.03)
+    assert office["resting_hours"] == pytest.approx(12, abs=0.2)
+    assert any("could not be read" in note for note in report["notes"])
+
+
+async def test_the_room_report_takes_a_range_and_a_room(hass: HomeAssistant, tmp_path) -> None:
+    from homeassistant.util import dt as dt_util
+
+    await _loaded_entry(hass)
+    start = dt_util.utcnow() - timedelta(days=2)
+    _telemetry(tmp_path / "multisplit-telemetry.jsonl", start=start)
+
+    # Only the resting half, and under the six hours a cool-down figure needs
+    # once cut down to its last four.
+    report = await hass.services.async_call(
+        DOMAIN,
+        "room_report",
+        {"room": "office", "since": start + timedelta(hours=14), "until": start + timedelta(hours=18)},
+        blocking=True,
+        return_response=True,
+    )
+    (office,) = report["rooms"]
+    assert office["heating_percent"] == 0.0
+    assert office["resting_hours"] == pytest.approx(4, abs=0.3)
+    assert office["cool_down_per_hour"] is None, "too little behind it to show"
+    assert any("no cool-down figure is shown" in note for note in report["notes"])
+
+    # Nothing that recent.
+    report = await hass.services.async_call(
+        DOMAIN, "room_report", {"days": 1}, blocking=True, return_response=True
+    )
+    assert report["records"] == 0
+    assert report["rooms"] == []
+    assert "No records fall in that range." in report["notes"]
+
+    with pytest.raises(ServiceValidationError, match="later than the start"):
+        await hass.services.async_call(
+            DOMAIN,
+            "room_report",
+            {"since": start + timedelta(hours=5), "until": start},
+            blocking=True,
+            return_response=True,
+        )
+    with pytest.raises(Exception, match="unknown room"):
+        await hass.services.async_call(
+            DOMAIN, "room_report", {"room": "nowhere"}, blocking=True, return_response=True
+        )
+
+
+async def test_the_room_report_reads_the_rotated_file_first(hass: HomeAssistant, tmp_path) -> None:
+    from homeassistant.util import dt as dt_util
+
+    await _loaded_entry(hass)
+    start = dt_util.utcnow() - timedelta(days=5)
+    _telemetry(tmp_path / "multisplit-telemetry.jsonl.1", start=start)
+    _telemetry(tmp_path / "multisplit-telemetry.jsonl", start=start + timedelta(days=2))
+
+    report = await hass.services.async_call(
+        DOMAIN, "room_report", {"room": "office"}, blocking=True, return_response=True
+    )
+    assert report["files"] == ["multisplit-telemetry.jsonl.1", "multisplit-telemetry.jsonl"]
+    assert report["rooms"][0]["resting_hours"] == pytest.approx(24, abs=0.5)
+    assert report["rooms"][0]["time_constant_hours"] == pytest.approx(40, rel=0.03)

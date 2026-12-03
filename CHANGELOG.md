@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.7 — 2026-12-03
+
+**Added**
+
+- **`multisplit.room_report`**, the room report as a service. It returns,
+  for each room over a range, the share of time inside its comfort band,
+  the share of time heating, warm-up and cool-down rates, heating past
+  target, and time unserved or with a window open — the same figures as
+  `tools/room_report.py`, from the same code, without needing a copy of the
+  repository or a terminal. `days`, or `since` and `until`, pick the range;
+  `room` picks one room.
+  - It reads the telemetry file in the background a line at a time, the
+    rotated file first, so a season of records is not held in memory.
+  - A room counts as inside its band when it is within the controller's own
+    deadband of it; a cool-down figure is withheld until the room has the
+    resting hours set under Configure → Advanced → Feedback. `notes` in the
+    response says what was left out and why.
+- The README shows how to keep the report in a template sensor and lay it
+  out on a dashboard.
+
+**Internal**
+
+- The report's arithmetic moved from `tools/room_report.py` into
+  `core/report.py`, so the integration ships it. The tool is now only the
+  reading, the table and the arguments.
+
 ## 0.8.6 — 2026-12-03
 
 Feedback about each room, for whoever runs the system. Nothing about what

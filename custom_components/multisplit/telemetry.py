@@ -136,6 +136,12 @@ class Telemetry:
     def path(self) -> Path:
         return self._path
 
+    def files(self) -> list[Path]:
+        """The telemetry on disk, oldest first: the rotated file, then the
+        one being written."""
+        rotated = self._path.with_suffix(self._path.suffix + ".1")
+        return [path for path in (rotated, self._path) if path.is_file()]
+
     def remember(self, record: dict) -> None:
         """Keep it in memory. Cheap, and always on -- diagnostics need it."""
         self.recent.append(record)
@@ -326,3 +332,31 @@ def observed_overshoot(records: list[dict]) -> list[tuple[float, float]]:
             if was.get("mode") and now.get("mode") is None and now.get("overshoot") is not None:
                 out.append((float(outdoor), float(now["overshoot"])))
     return out
+
+
+def read_into(report, paths: list[Path]) -> int:
+    """Feed every record in these files to a report, a line at a time.
+
+    Blocking, so it belongs in an executor job. The files are never held in
+    memory: a season of telemetry is tens of megabytes. A line that is not
+    JSON -- the last one, if it is being written this instant -- is counted
+    and passed over. Returns how many were.
+    """
+    unreadable = 0
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError:
+                        unreadable += 1
+                        continue
+                    if isinstance(record, dict):
+                        report.feed(record)
+        except OSError as error:
+            _LOGGER.warning("multisplit: could not read %s: %s", path.name, error)
+    return unreadable

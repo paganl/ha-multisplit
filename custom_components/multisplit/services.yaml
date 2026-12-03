@@ -19,6 +19,44 @@ explain:
       selector:
         text:
 
+room_report:
+  name: Room report
+  description: >-
+    What the telemetry says about each room over a range: the share of time
+    inside its comfort band, the share of time heating, how fast it warms up
+    and cools down, heating past target, and time unserved or with a window
+    open. For whoever runs the system. Reads the telemetry file; changes
+    nothing.
+  fields:
+    room:
+      name: Room
+      description: One room's key, or leave empty for every room.
+      example: living_room
+      selector:
+        text:
+    days:
+      name: Days
+      description: >-
+        How many days back to look, from now. Leave this and Since empty for
+        everything on file.
+      example: 7
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box
+          unit_of_measurement: days
+    since:
+      name: Since
+      description: Where the range starts, instead of a number of days.
+      selector:
+        datetime:
+    until:
+      name: Until
+      description: Where the range ends. Leave empty for now.
+      selector:
+        datetime:
+
 set_room_target:
   name: Set room target
   description: >-
