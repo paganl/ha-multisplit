@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.8.3 — 2026-11-30
+
+**Changed**
+
+- **The declared minimum Home Assistant version is 2026.10.0**, down from the
+  2026.11.0 that 0.8.2 set an hour earlier. CI runs the full suite against
+  2026.10.4, so the floor now names the minor line that is actually tested
+  rather than one a minor above it.
+
+  Declared at `.0` rather than at the tested patch deliberately: Home
+  Assistant puts API changes in minors and fixes in patches, and the pinned
+  patch moves whenever the fixture package is updated, so a patch-exact floor
+  would be stale within weeks and would want a release every time to restore
+  it.
+
+  0.8.2 raised the floor to 2026.11.0 on the strength of a by-hand check,
+  having moved off 2024.7.0 — which was the oldest version whose APIs the code
+  uses and had never been run at all. Both of those were claims no build could
+  support. This one can.
+
+  The reason 2026.11 cannot be the tested floor is upstream and not going to
+  be worked around: `pytest-homeassistant-custom-component` is how the Home
+  Assistant test fixtures are obtained, its newest release pins 2026.10.4, and
+  forcing Home Assistant to 2026.11 breaks it twice over — first on the
+  `httpx2` aliasing that 2026.11 introduced, then on
+  `homeassistant.components.logger._clear_logger_overwrites`, a private symbol
+  the fixtures import and 2026.11 removed. When that package ships a 2026.11
+  build, the pin moves and this floor moves with it.
+
+  2026.11 and newer are still checked by hand every release, and 2026.11.3 was
+  re-verified for this one: every module imports, and the climate members are
+  the ones that version reads.
+
+- Consequently the installation section documents HACS again, since
+  2026.10 predates the Marketplace, and the climate compatibility swap is
+  back to being *required* by the floor rather than kept for manual installs.
+
 ## 0.8.2 — 2026-11-30
 
 The first release since the repository was accepted into the Marketplace
