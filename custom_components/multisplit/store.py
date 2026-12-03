@@ -16,7 +16,7 @@ and a warning says which, so the owner can fix it on the card.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .core.config import SystemConfig
+from .core.cooldown import CoolDown
 from .core.schedule import Mark, ScheduleError, WeekSchedule
 
 _LOGGER = logging.getLogger(__name__)
@@ -32,13 +33,20 @@ _VERSION = 1
 _KEY = f"{DOMAIN}.state"
 _SAVE_DELAY = 2.0
 
+#: How often what has been learned about the rooms is written down. It
+#: changes a little on every cycle and matters over days, so it is saved now
+#: and then rather than each time; Home Assistant still writes whatever is
+#: pending when it stops.
+_LEARNED_SAVE_EVERY = timedelta(minutes=15)
+
 
 class StateStore:
     """Room schedules and away, loaded once and saved on change."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Store[dict] = Store(hass, _VERSION, _KEY)
-        self._raw: dict = {"schedules": {}, "away": False, "rooms_away": {}}
+        self._raw: dict = {"schedules": {}, "away": False, "rooms_away": {}, "cooldown": {}}
+        self._learned_saved_at: datetime | None = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -51,6 +59,12 @@ class StateStore:
                     str(room): until
                     for room, until in dict(data.get("rooms_away") or {}).items()
                     if until is None or isinstance(until, str)
+                },
+                # Absent in anything saved before 0.8.6.
+                "cooldown": {
+                    str(room): dict(raw)
+                    for room, raw in dict(data.get("cooldown") or {}).items()
+                    if isinstance(raw, dict)
                 },
             }
 
@@ -90,6 +104,25 @@ class StateStore:
         else:
             self._raw["rooms_away"].pop(room, None)
         self._save()
+
+    # -- what has been learned about each room ----------------------------
+
+    def cooldown(self, config: SystemConfig) -> dict[str, CoolDown]:
+        """Every configured room's cool-down estimate, empty where none is kept."""
+        return {
+            room.key: CoolDown.from_dict(self._raw["cooldown"].get(room.key))
+            for room in config.rooms
+        }
+
+    def set_cooldown(self, estimates: dict[str, CoolDown], now: datetime) -> None:
+        """Keep the estimates, writing them down only now and then."""
+        self._raw["cooldown"] = {room: estimate.as_dict() for room, estimate in estimates.items()}
+        if self._learned_saved_at is None:
+            # Nothing to gain from writing straight back what was just read.
+            self._learned_saved_at = now
+        elif now - self._learned_saved_at >= _LEARNED_SAVE_EVERY:
+            self._learned_saved_at = now
+            self._save()
 
     # -- schedules -------------------------------------------------------
 

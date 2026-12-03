@@ -170,6 +170,34 @@ sections:
     target: telemetry.events
     default: true
     measured: false
+- title: Feedback
+  note: 'What the system has learned about each room, as opposed to what it is doing
+    to it. For now that is one figure: how fast a room loses heat while its unit is
+    off, which is a property of the room rather than of the heat pump and needs no
+    power meter to measure.'
+  questions:
+  - id: cooldown_days
+    ask: Over how many days should a room's cool-down rate fade?
+    why: 'A half-life. Observations this old count half as much as new ones, so the
+      figure follows the season and a draught that has been fixed stops being reported.
+      Shorter reacts faster and is noisier: a room only cools down measurably while
+      its unit is off, which on a cold week may be a few hours a day.'
+    type: number
+    unit: days
+    target: feedback.cooldown_days
+    default: 7
+    measured: false
+  - id: cooldown_min_hours
+    ask: How many hours must a room have rested before its cool-down rate is shown?
+    why: Below this the sensor reads unknown rather than a number nobody should act
+      on. A sensor that reports in half-degree steps needs a drop of several steps
+      before the rate means anything, and one short rest is as likely to be the sun
+      going in as the room leaking.
+    type: number
+    unit: hours
+    target: feedback.cooldown_min_hours
+    default: 6
+    measured: false
 - title: Outdoor units and rooms
   questions:
   - id: groups

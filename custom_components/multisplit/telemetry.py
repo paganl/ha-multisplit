@@ -50,6 +50,7 @@ def record_for(
     surplus_reading: bool | None = None,
     away: bool = False,
     open_windows: frozenset[str] = frozenset(),
+    units: dict | None = None,
 ) -> dict:
     """One cycle, as a flat JSON-safe object.
 
@@ -61,8 +62,15 @@ def record_for(
     the real signal behaves. Each room's ``window`` is its lockout sensor as
     read, and ``window_open`` whether that stood it aside, so a replay can
     feed the same input and check the same outcome.
+
+    Each room's ``unit`` is what its unit was observed to be set to -- off,
+    heat, cool -- as opposed to ``mode``, which is what the plan wanted. They
+    differ in shadow mode, and whenever a unit has been changed at the wall;
+    anything that asks what the room was actually subjected to, such as how
+    fast it cools once nothing is heating it, has to read this one.
     """
     intents = intents or {}
+    units = units or {}
     return {
         "at": plan.at.isoformat(),
         "outdoor": outdoor,
@@ -101,6 +109,7 @@ def record_for(
                 "frost": command.frost,
                 "window": command.room in open_windows,
                 "window_open": command.window_open,
+                "unit": units.get(command.room),
             }
             for command in plan.rooms
         },
@@ -174,6 +183,11 @@ class Telemetry:
                 return True, f"{room} window opened or closed"
             if before.get("window_open") != now.get("window_open"):
                 return True, f"{room} stood aside or rejoined"
+            # A unit switched on or off by something else moves nothing the
+            # plan recorded, and is exactly where a stretch of the room
+            # cooling down begins or ends.
+            if before.get("unit") != now.get("unit"):
+                return True, f"{room} unit changed state"
 
             was, is_now = before.get("measured"), now.get("measured")
             if (was is None) != (is_now is None):

@@ -144,6 +144,32 @@ telemetry:
   # reacting.
   # UNMEASURED — assumed; the question was left blank.
   events: true
+feedback:
+  #
+  # === Feedback ===
+  #
+  # What the system has learned about each room, as opposed to what it is
+  # doing to it. For now that is one figure: how fast a room loses heat
+  # while its unit is off, which is a property of the room rather than of
+  # the heat pump and needs no power meter to measure.
+  #
+  # Over how many days should a room's cool-down rate fade?
+  # A half-life. Observations this old count half as much as new ones, so
+  # the figure follows the season and a draught that has been fixed stops
+  # being reported. Shorter reacts faster and is noisier: a room only cools
+  # down measurably while its unit is off, which on a cold week may be a few
+  # hours a day.
+  # Units: days.
+  # UNMEASURED — assumed; the question was left blank.
+  cooldown_days: 7.0
+  # How many hours must a room have rested before its cool-down rate is shown?
+  # Below this the sensor reads unknown rather than a number nobody should
+  # act on. A sensor that reports in half-degree steps needs a drop of
+  # several steps before the rate means anything, and one short rest is as
+  # likely to be the sun going in as the room leaking.
+  # Units: hours.
+  # UNMEASURED — assumed; the question was left blank.
+  cooldown_min_hours: 6.0
 #
 # === Outdoor units and rooms ===
 #

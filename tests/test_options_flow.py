@@ -445,3 +445,18 @@ async def test_a_room_can_be_left_without_temperature_sensors(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][ANSWERS]["rooms"][0]["temperature_sensors"] == []
+
+
+async def test_the_cool_down_settings_are_under_advanced(hass: HomeAssistant) -> None:
+    spec = configuration.load_spec()
+    _, flow_id = await _menu(hass)
+    result = await _tune(hass, flow_id, spec, "cooldown_days")
+    assert result["description_placeholders"]["section"] == "Feedback"
+    untouched = _defaults(result)
+    assert untouched["cooldown_days"] == 7
+    assert untouched["cooldown_min_hours"] == 6
+
+    result = await _send(hass, flow_id, {**untouched, "cooldown_min_hours": 12})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][ANSWERS]["cooldown_min_hours"] == 12
+    assert "cooldown_days" not in result["data"][ANSWERS], "a default is not stored"
