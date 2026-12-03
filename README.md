@@ -48,6 +48,10 @@ untrue — and a room that cannot have what it asked for should be able to say
 - **Fails safe on bad readings.** An idle room never starts on a stale or
   missing temperature; a running one keeps its last decision for a short grace
   and then stops.
+- **Tells you which rooms leak.** Each room gets a cool-down rate — how fast
+  it loses heat while its unit is off — and a report over the telemetry
+  compares rooms on comfort, effort and heat loss. See
+  [Room feedback](#room-feedback).
 - **Explains itself.** Every decision carries the reason produced by the code
   that made it. `multisplit.explain` answers "why is this room standing by?".
 
@@ -510,6 +514,102 @@ times. Reasons say when it applies:
 and `multisplit.explain` shows the surplus state and any change it is waiting
 on.
 
+## Room feedback
+
+For whoever runs the system rather than the people in the rooms: how well
+each room was kept, what that took, and how well it holds heat. There are
+two ways to see it — a sensor per room in Home Assistant, and a report over
+the [telemetry](#telemetry) file.
+
+### The cool-down rate sensor
+
+`sensor.<room>_cool_down_rate` is how fast the room loses heat while its
+unit is off, in °C per hour. It is a property of the room rather than of
+the heat pump — insulation, glazing, the door somebody leaves open — and it
+needs no power meter: a room that cools twice as fast as its neighbours
+costs about twice as much to keep warm.
+
+| | |
+| --- | --- |
+| **State** | the rate as observed. It moves with the weather: the same room cools faster on a cold night |
+| **`per_degree_above_outdoor`** | that rate for each degree the room was above outdoors. **The figure to compare rooms with**, or one room with itself across a season |
+| **`time_constant_hours`** | the same thing as a duration: hours for the room to lose about two thirds of its lead over outdoors. Bigger is better |
+| **`mean_degrees_above_outdoor`** | how much warmer than outdoors the room was while it was being measured |
+| **`hours_observed`** / **`hours_needed`** | how much resting time stands behind the figure, and how much is needed before it is shown |
+| **`resting_now`** | whether this cycle is being counted |
+| **`unit`**, **`measured_from`** | what the unit was seen doing, and which sensor the temperature came from |
+
+It learns whenever the room's unit is **seen** off — whoever switched it
+off, so it works in shadow mode — its window is shut and its temperature can
+be trusted. It reads *unknown* until the room has rested for six hours in
+total, and older observations fade with a half-life of a week, so it follows
+the season and a draught that has been fixed stops being reported. Both
+numbers are under **Configure → Advanced → Feedback**. What it has learned is
+kept across restarts.
+
+It is a diagnostic sensor, so it sits on the room's device page rather than
+on a dashboard by default. To compare rooms, chart the sensors side by side:
+
+```yaml
+type: history-graph
+hours_to_show: 168
+entities:
+  - entity: sensor.office_cool_down_rate
+  - entity: sensor.bedroom_cool_down_rate
+```
+
+That charts the plain rate, which is kept in history. The per-degree figure
+is an attribute and deliberately not recorded — it changes a little on every
+cycle — so to chart it, wrap it in a template sensor of your own.
+
+### The room report
+
+```bash
+python3 tools/room_report.py multisplit-telemetry.jsonl
+python3 tools/room_report.py multisplit-telemetry.jsonl --since 2026-12-01 --room office
+```
+
+```
+room     hours  in band  heating   warm-up  cool-down  per ° above  holds for  past target  unserved  window
+-------  -----  -------  -------  --------  ---------  -----------  ---------  -----------  --------  ------
+office     168      91%      22%  +0.62°/h    0.35°/h        0.025       40 h           4%     1.5 h   0.3 h
+bedroom    168      84%      38%  +0.48°/h    0.60°/h        0.050       20 h           2%     6.0 h   2.1 h
+```
+
+| Column | What it is |
+| --- | --- |
+| **in band** | share of the time the room was inside the comfort band it had been asked for, give or take half a degree |
+| **heating** | share of the time its unit was heating. Between two rooms asked for the same thing, the one that needs more is the one that loses more |
+| **warm-up** | degrees per hour gained while heating |
+| **cool-down** | degrees per hour lost while the unit is off and the window shut |
+| **per ° above** | that rate for each degree the room was above outdoors — the figure to compare rooms with, because the weather is divided out |
+| **holds for** | the same thing the other way up: hours for the room to lose about two thirds of its lead over outdoors |
+| **past target** | share of its heating time spent above what was asked for |
+| **unserved** | time it wanted something its outdoor unit was not doing |
+| **window** | time its window or door sensor read open |
+
+In that example the bedroom loses heat twice as fast as the office, which
+is why it needs its unit on nearly twice as much to do slightly worse.
+
+Useful options: `--since` and `--until` for a date range, `--room` for one
+room, `--json` for the figures as data, and `--min-hours` for how much
+resting time a cool-down figure needs before it is printed. The report
+reads the file and writes nothing.
+
+### What neither can see
+
+- **Energy.** Nothing here knows what a degree cost.
+- **The sun.** A resting room warmed through its window reads as one that
+  holds heat well. Compare over days, not hours.
+- **A room read through its indoor unit's own sensor** reads warm while
+  heating and for a few minutes after, which flatters all of its figures.
+  The report marks those rooms; give the room a sensor of its own.
+
+Telemetry written before 0.8.6 does not record what the unit was doing, only
+what the plan wanted. The report uses the plan for those records if it was
+being applied, and leaves that time out if it was not. The sensor is not
+affected: it reads the unit directly.
+
 ## Telemetry
 
 The overshoot cut-off and the rest period are the only values here that cannot
@@ -597,60 +697,6 @@ against outdoor temperature over a season.
 Each cycle is also fired as a `multisplit_cycle` event, and the diagnostics
 download from the device page carries the configuration as loaded, the recent
 cycles with their reasons and scores, and the observed overshoot points.
-
-### What it says about each room
-
-For whoever runs the system rather than the people in the rooms: how well
-each room was kept, what that took, and how well it holds heat.
-
-```bash
-python3 tools/room_report.py multisplit-telemetry.jsonl
-python3 tools/room_report.py multisplit-telemetry.jsonl --since 2026-12-01 --room office
-```
-
-```
-room     hours  in band  heating   warm-up  cool-down  per ° above  holds for  past target  unserved  window
--------  -----  -------  -------  --------  ---------  -----------  ---------  -----------  --------  ------
-office     168      91%      22%  +0.62°/h    0.35°/h        0.025       40 h           4%     1.5 h   0.3 h
-bedroom    168      84%      38%  +0.48°/h    0.60°/h        0.050       20 h           2%     6.0 h   2.1 h
-```
-
-| Column | What it is |
-| --- | --- |
-| **in band** | share of the time the room was inside the comfort band it had been asked for, give or take half a degree |
-| **heating** | share of the time its unit was heating. Between two rooms asked for the same thing, the one that needs more is the one that loses more |
-| **warm-up** | degrees per hour gained while heating |
-| **cool-down** | degrees per hour lost while the unit is off and the window shut |
-| **per ° above** | that rate for each degree the room was above outdoors — the figure to compare rooms with, because the weather is divided out |
-| **holds for** | the same thing the other way up: hours for the room to lose about two thirds of its lead over outdoors |
-| **past target** | share of its heating time spent above what was asked for |
-| **unserved** | time it wanted something its outdoor unit was not doing |
-| **window** | time its window or door sensor read open |
-
-In that example the bedroom loses heat twice as fast as the office, which
-is why it needs its unit on nearly twice as much to do slightly worse.
-
-The cool-down figure is also a sensor per room, `sensor.<room>_cool_down_rate`,
-so it can be charted and compared without leaving Home Assistant. It is
-learned while the room's unit is **seen** off — whoever switched it off — its
-window is shut and its temperature can be trusted, and it reads *unknown*
-until the room has rested for six hours in total. Older observations fade
-with a half-life of a week, so it follows the season. Both numbers are under
-**Configure → Advanced → Feedback**. The sensor's state is the plain rate;
-`per_degree_above_outdoor` and `time_constant_hours` are attributes.
-
-Three things neither the report nor the sensor can see:
-
-- **Energy.** Nothing here knows what a degree cost.
-- **The sun.** A resting room warmed through its window reads as one that
-  holds heat well. Compare over days, not hours.
-- **A room read through its indoor unit's own sensor** reads warm while
-  heating and for a few minutes after, which flatters all of its figures.
-  The report marks those rooms; give the room a sensor of its own.
-
-Telemetry written before 0.8.6 does not record what the unit was doing, only
-what the plan wanted. The report uses the plan for those records if it was
-being applied, and leaves that time out if it was not.
 
 ### Replaying it
 
