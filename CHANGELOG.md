@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.8.5 — 2026-12-03
+
+Wider hardware support. No change on an installation that already works.
+
+**Added**
+
+- **Support for units that are not like the reference ones.** Nothing in
+  the integration was ever specific to a make of heat pump, but two
+  assumptions about the climate entity were, and both ended in the same
+  command being written every interval for ever:
+  - *The setpoint is fitted to the unit.* It is rounded to the step the
+    entity reports and held inside its minimum and maximum before being
+    compared or sent. A unit that takes whole degrees, asked for 20.5, used
+    to read back 21 and be "corrected" indefinitely; a unit whose range
+    stops at 18 refused every request for 16.
+  - *A unit that ignores the mode is sent it separately.* Mode and setpoint
+    still go in one call. If the setpoint arrives and the mode does not,
+    that is noticed once — after the write interval, so a slow unit is not
+    misjudged — and from then on the mode follows in a call of its own.
+
+  On the reference Mitsubishi units nothing changes: they report a half
+  degree step, take the mode in one call, and are sent exactly what they
+  were sent before.
+- The README says which heat pumps this works with, what a unit's climate
+  entity has to offer, and what has only ever been tried on Mitsubishi.
+
+**Changed**
+
+- The repository description no longer names Mitsubishi. The integration
+  was built on Mitsubishi units and is not specific to them.
+
 ## 0.8.4 — 2026-12-03
 
 Brings the integration up to the **Bronze** tier of Home Assistant's
