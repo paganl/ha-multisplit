@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -32,6 +32,7 @@ async def async_setup_entry(
     for room in coordinator.config.rooms:
         entities.append(RoomStatusSensor(coordinator, room.key))
         entities.append(RoomOvershootSensor(coordinator, room.key))
+        entities.append(RoomCoolDownSensor(coordinator, room.key))
     async_add_entities(entities)
 
 
@@ -194,6 +195,85 @@ class RoomOvershootSensor(MultisplitRoomEntity, SensorEntity):
         if measurement is None or measurement.temperature is None:
             return None
         return round(measurement.temperature - plan.room(self._room).target, 2)
+
+
+class RoomCoolDownSensor(MultisplitRoomEntity, SensorEntity):
+    """How fast a room loses heat while its unit is off.
+
+    The state is degrees per hour as observed -- what somebody in the room
+    would notice. It moves with the weather, so the figure for comparing one
+    room with another is the ``per_degree_above_outdoor`` attribute, and
+    ``time_constant_hours`` says the same thing the other way up: how long
+    the room takes to lose about two thirds of its lead over outdoors.
+
+    Unknown until the room has rested for long enough to say anything. See
+    ``core.cooldown`` for what is counted and what it cannot see.
+    """
+
+    _attr_native_unit_of_measurement = "°C/h"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:home-thermometer-outline"
+    _attr_suggested_display_precision = 2
+
+    #: The state is the history worth keeping. These move a little on every
+    #: cycle the room rests, which would be a database row each time.
+    _unrecorded_attributes = frozenset(
+        {
+            "per_degree_above_outdoor",
+            "time_constant_hours",
+            "mean_degrees_above_outdoor",
+            "hours_observed",
+            "hours_needed",
+            "resting_now",
+            "unit",
+            "measured_from",
+        }
+    )
+
+    def __init__(self, coordinator: MultisplitCoordinator, room: str) -> None:
+        super().__init__(coordinator, room)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}:{room}:cooldown"
+        self._attr_name = "Cool-down rate"
+
+    @property
+    def _estimate(self):
+        return self.coordinator.cooldown.get(self._room)
+
+    @property
+    def _shown(self) -> bool:
+        estimate = self._estimate
+        return estimate is not None and estimate.enough(
+            self.coordinator.config.feedback.cooldown_min_hours
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        if not self._shown:
+            return None
+        rate = self._estimate.rate
+        return None if rate is None else round(rate, 3)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        estimate = self._estimate
+        if estimate is None:
+            return {}
+
+        def shown(value: float | None, digits: int) -> float | None:
+            return round(value, digits) if self._shown and value is not None else None
+
+        measurement = self.coordinator.measurement_for(self._room)
+        return {
+            "per_degree_above_outdoor": shown(estimate.per_degree, 4),
+            "time_constant_hours": shown(estimate.time_constant_hours, 1),
+            "mean_degrees_above_outdoor": shown(estimate.mean_difference, 1),
+            "hours_observed": round(estimate.hours, 1),
+            "hours_needed": self.coordinator.config.feedback.cooldown_min_hours,
+            "resting_now": estimate.previous_at is not None,
+            "unit": self.coordinator.units.get(self._room),
+            "measured_from": measurement.source if measurement else None,
+        }
 
 
 class GroupDivergenceSensor(MultisplitEntity, SensorEntity):

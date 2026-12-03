@@ -61,6 +61,24 @@ def read_surplus(hass: HomeAssistant, config: SystemConfig) -> bool | None:
     return state.state == "on"
 
 
+def read_units(hass: HomeAssistant, config: SystemConfig) -> dict[str, str | None]:
+    """What each room's unit is actually set to right now, as it reports it.
+
+    The observed state, not the planned one: in shadow mode something else is
+    driving the units, and even when this integration is, a unit changed at
+    the wall is doing what the wall said until the next write. None for a
+    unit that does not exist or is not answering.
+    """
+    units: dict[str, str | None] = {}
+    for room in config.rooms:
+        state = hass.states.get(room.climate_entity)
+        if state is None or state.state in ("unavailable", "unknown"):
+            units[room.key] = None
+        else:
+            units[room.key] = state.state
+    return units
+
+
 def read_open_windows(hass: HomeAssistant, config: SystemConfig) -> frozenset[str]:
     """Rooms whose window or door reads open right now.
 

@@ -297,8 +297,15 @@ def test_only_keys_added_since_a_release_may_default():
     assert set(ADDED_SINCE) == {
         "band", "stale_grace_minutes", "surplus_sensor", "settle_minutes", "solar_boost",
         "min_block_minutes", "frost_below", "frost_release",
+        "cooldown_days", "cooldown_min_hours",
     }
     assert ADDED_SINCE["band"][1] == 0.0
+    from core.config import FeedbackConfig, SystemConfig as _System
+
+    assert _System.feedback == FeedbackConfig(
+        timedelta(days=ADDED_SINCE["cooldown_days"][1]),
+        ADDED_SINCE["cooldown_min_hours"][1],
+    )
     # The deliberate exception: a file from before frost protection loads
     # with it on, because "no floor" is not a safe thing to have meant.
     from core.config import SystemConfig

@@ -24,6 +24,7 @@ from . import comfort
 from . import measurement
 from .const import DOMAIN
 from .core.config import SystemConfig
+from .core.cooldown import CoolDown
 from .core.model import Constraints, GroupState, Plan, RoomRuntime
 from .core.planner import plan as make_plan
 from .core.energy import SurplusLatch
@@ -75,6 +76,9 @@ class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
         self.overrides: dict[str, Override] = {}
         self.store = StateStore(hass)
         self.schedules: dict[str, WeekSchedule] = {}
+        #: How fast each room loses heat while its unit is off.
+        self.cooldown: dict[str, CoolDown] = {room.key: CoolDown() for room in config.rooms}
+        self.units: dict[str, str | None] = {}
         #: Rooms set away on their own, and until when (None: until cleared).
         self.rooms_away: dict[str, datetime | None] = {}
         self.intents: dict[str, RoomIntent] = {}
@@ -211,6 +215,8 @@ class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
         }
 
         open_windows = measurement.read_open_windows(self.hass, self.config)
+        self.units = measurement.read_units(self.hass, self.config)
+        self._observe_cooldown(now, measurements, outdoor, open_windows)
 
         # A room switched off asks for nothing, votes for nothing and is given
         # no command -- the planner leaves it out, exactly as before, because
@@ -266,6 +272,28 @@ class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
         )
         return plan
 
+    def _observe_cooldown(self, now, measurements, outdoor, open_windows) -> None:
+        """Feed this cycle to each room's cool-down estimate.
+
+        A room is resting when its unit is observed off, its window is shut
+        and its temperature can be trusted. Observed, not planned: in shadow
+        mode the plan is not what is happening to the room.
+        """
+        for room in self.config.rooms:
+            reading = measurements.get(room.key)
+            trusted = reading is not None and reading.trustworthy
+            self.cooldown.setdefault(room.key, CoolDown()).observe(
+                now,
+                reading.temperature if trusted else None,
+                outdoor,
+                resting=(
+                    self.units.get(room.key) == "off" and room.key not in open_windows
+                ),
+                max_gap=self.config.operation.stale_after,
+                half_life=self.config.feedback.cooldown_half_life,
+            )
+        self.store.set_cooldown(self.cooldown, now)
+
     async def _async_record(
         self, plan, measurements, outdoor, intents, surplus, surplus_reading, open_windows
     ) -> None:
@@ -282,6 +310,7 @@ class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
             surplus_reading=surplus_reading,
             away=self.away,
             open_windows=open_windows,
+            units=self.units,
         )
         self.telemetry.remember(record)
 
@@ -346,6 +375,7 @@ class MultisplitCoordinator(DataUpdateCoordinator[Plan]):
         """Read stored schedules and away before the first cycle."""
         await self.store.async_load()
         self.schedules = self.store.schedules(self.config)
+        self.cooldown = self.store.cooldown(self.config)
         known = {room.key for room in self.config.rooms}
         self.rooms_away = {
             room: until for room, until in self.store.rooms_away().items() if room in known

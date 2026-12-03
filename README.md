@@ -554,8 +554,8 @@ Not every tick. Five rooms at a 30 second tick is about 1.8 kB a record and
 need a season — and almost all of those records are identical.
 
 So a line is written when something changes: a group or room mode, what a room
-wants, a target, the divergence from the hardware, the solar surplus (settled
-or raw), or **a room's temperature
+wants, a target, the divergence from the hardware, a unit seen switching on
+or off, the solar surplus (settled or raw), or **a room's temperature
 moving more than 0.2 °C** — that last one is what gives a room's coast after
 being switched off its resolution, and it is the measurement `fit_curves.py`
 needs most. Plus a heartbeat every 15 minutes, so a quiet file means a quiet
@@ -573,7 +573,8 @@ Each record holds outdoor temperature, the solar surplus (`surplus`, as the
 planner used it, and `surplus_reading`, the sensor before settling), and for
 each room its target, its comfort band as asked for before any banking
 (`intent`), measured temperature, what it wanted, what it was told to do and
-why. Then:
+why — and, as `unit`, what its unit was actually seen doing, which is not
+the same thing in shadow mode or after someone has used the remote. Then:
 
 ```bash
 python3 tools/fit_curves.py multisplit-telemetry.jsonl
@@ -596,6 +597,60 @@ against outdoor temperature over a season.
 Each cycle is also fired as a `multisplit_cycle` event, and the diagnostics
 download from the device page carries the configuration as loaded, the recent
 cycles with their reasons and scores, and the observed overshoot points.
+
+### What it says about each room
+
+For whoever runs the system rather than the people in the rooms: how well
+each room was kept, what that took, and how well it holds heat.
+
+```bash
+python3 tools/room_report.py multisplit-telemetry.jsonl
+python3 tools/room_report.py multisplit-telemetry.jsonl --since 2026-12-01 --room office
+```
+
+```
+room     hours  in band  heating   warm-up  cool-down  per ° above  holds for  past target  unserved  window
+-------  -----  -------  -------  --------  ---------  -----------  ---------  -----------  --------  ------
+office     168      91%      22%  +0.62°/h    0.35°/h        0.025       40 h           4%     1.5 h   0.3 h
+bedroom    168      84%      38%  +0.48°/h    0.60°/h        0.050       20 h           2%     6.0 h   2.1 h
+```
+
+| Column | What it is |
+| --- | --- |
+| **in band** | share of the time the room was inside the comfort band it had been asked for, give or take half a degree |
+| **heating** | share of the time its unit was heating. Between two rooms asked for the same thing, the one that needs more is the one that loses more |
+| **warm-up** | degrees per hour gained while heating |
+| **cool-down** | degrees per hour lost while the unit is off and the window shut |
+| **per ° above** | that rate for each degree the room was above outdoors — the figure to compare rooms with, because the weather is divided out |
+| **holds for** | the same thing the other way up: hours for the room to lose about two thirds of its lead over outdoors |
+| **past target** | share of its heating time spent above what was asked for |
+| **unserved** | time it wanted something its outdoor unit was not doing |
+| **window** | time its window or door sensor read open |
+
+In that example the bedroom loses heat twice as fast as the office, which
+is why it needs its unit on nearly twice as much to do slightly worse.
+
+The cool-down figure is also a sensor per room, `sensor.<room>_cool_down_rate`,
+so it can be charted and compared without leaving Home Assistant. It is
+learned while the room's unit is **seen** off — whoever switched it off — its
+window is shut and its temperature can be trusted, and it reads *unknown*
+until the room has rested for six hours in total. Older observations fade
+with a half-life of a week, so it follows the season. Both numbers are under
+**Configure → Advanced → Feedback**. The sensor's state is the plain rate;
+`per_degree_above_outdoor` and `time_constant_hours` are attributes.
+
+Three things neither the report nor the sensor can see:
+
+- **Energy.** Nothing here knows what a degree cost.
+- **The sun.** A resting room warmed through its window reads as one that
+  holds heat well. Compare over days, not hours.
+- **A room read through its indoor unit's own sensor** reads warm while
+  heating and for a few minutes after, which flatters all of its figures.
+  The report marks those rooms; give the room a sensor of its own.
+
+Telemetry written before 0.8.6 does not record what the unit was doing, only
+what the plan wanted. The report uses the plan for those records if it was
+being applied, and leaves that time out if it was not.
 
 ### Replaying it
 
@@ -636,6 +691,7 @@ wall.
 | `sensor.<group>_mode` | heat / cool / off, with `reason`, `scores`, `unserved` |
 | `binary_sensor.<group>_<mode>_allowed` | whether the weather permits it, with `reason` |
 | `sensor.<room>_overshoot` | measured minus target, with statistics kept — the raw material for refitting the cut-off |
+| `sensor.<room>_cool_down_rate` | how fast the room loses heat while its unit is off, in °C per hour, with `per_degree_above_outdoor` and `time_constant_hours`. Diagnostic; unknown until it has seen enough |
 | `sensor.<group>_divergence` | how many units are not set the way the plan says |
 | `switch.multi_split_away` | away mode for the whole house. The schedule card finds it by itself, whatever it has been renamed to |
 
@@ -690,6 +746,7 @@ tools/
   build_config.py  questionnaire → spec.yaml, multisplit.yaml, translations
   fit_curves.py    telemetry → a suggested curve
   replay.py        telemetry → the decisions again, with one fact changed
+  room_report.py   telemetry → one line per room: comfort, effort, heat loss
 ```
 
 The planner decides everything and writes nothing; the reconciler writes

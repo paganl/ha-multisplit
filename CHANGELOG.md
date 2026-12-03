@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8.6 — 2026-12-03
+
+Feedback about each room, for whoever runs the system. Nothing about what
+the controller decides or commands changes.
+
+**Added**
+
+- **A cool-down rate sensor per room**, `sensor.<room>_cool_down_rate`: how
+  fast the room loses heat while its unit is off, in °C per hour. It is a
+  property of the room rather than of the heat pump, needs no power meter,
+  and is the simplest way to see which room costs the most to keep warm.
+  - The state is the rate as observed. The `per_degree_above_outdoor`
+    attribute divides out the weather, and is the figure to compare rooms
+    with; `time_constant_hours` is the same thing as a duration.
+  - It learns whenever the unit is *seen* off with the window shut and a
+    temperature that can be trusted — so it works in shadow mode, where
+    something else is driving the units.
+  - It reads unknown until the room has rested for six hours in total, and
+    older observations fade with a half-life of a week. Both are new
+    questions under Configure → Advanced → Feedback; an installation that
+    predates them gets those defaults.
+  - What it has learned is kept across restarts.
+- **`tools/room_report.py`**: one line per room from the telemetry file —
+  time in its comfort band, share of time heating, warm-up rate, cool-down
+  rate, heating past target, time unserved and time with the window open.
+- Each telemetry record now carries `unit` for each room: what its unit was
+  observed doing, as opposed to what the plan wanted. A unit switching on
+  or off is recorded when it happens.
+
+**Not included**
+
+- Energy. Nothing here measures what a degree of heating cost; that needs a
+  power or energy sensor per unit, which the integration does not read yet.
+
 ## 0.8.5 — 2026-12-03
 
 Wider hardware support. No change on an installation that already works.

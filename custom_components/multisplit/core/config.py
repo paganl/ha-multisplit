@@ -48,6 +48,11 @@ ADDED_SINCE: dict[str, tuple[str, float | None]] = {
     # freeze. It is defaulted on, and the notice says so. Null turns it off.
     "frost_below": ("0.5.0", 7.0),
     "frost_release": ("0.5.0", 10.0),
+    # feedback. Not "what the old file meant" either -- the old file meant no
+    # such figure -- but it changes nothing the system does, only what it
+    # reports, so there is no behaviour for a default to preserve.
+    "cooldown_days": ("0.8.6", 7.0),
+    "cooldown_min_hours": ("0.8.6", 6.0),
 }
 
 
@@ -134,6 +139,19 @@ class TelemetryConfig:
 
 
 @dataclass(frozen=True)
+class FeedbackConfig:
+    """What is reported about a room, as opposed to done to it.
+
+    ``cooldown_half_life`` is how fast older observations of a room cooling
+    down fade; ``cooldown_min_hours`` is how much resting time must stand
+    behind the figure before it is shown at all. See ``core.cooldown``.
+    """
+
+    cooldown_half_life: timedelta
+    cooldown_min_hours: float
+
+
+@dataclass(frozen=True)
 class OperationConfig:
     """How the integration runs, as opposed to what it decides."""
 
@@ -195,6 +213,7 @@ class SystemConfig:
     energy: EnergyConfig = EnergyConfig(None, timedelta(minutes=10))
     #: The floor under every other setting; None only if the file turns it off.
     frost: FrostProtection | None = FrostProtection(7.0, 10.0)
+    feedback: FeedbackConfig = FeedbackConfig(timedelta(days=7), 6.0)
     #: Keys from ADDED_SINCE that the file lacked and were defaulted, each
     #: phrased as what to add. Empty for a file that says everything.
     notices: tuple[str, ...] = ()
@@ -503,6 +522,16 @@ def load(raw: object) -> SystemConfig:
     if "/" in telemetry.file or telemetry.file.startswith("."):
         reader.fail("telemetry", f"'file' must be a plain filename, found {telemetry.file!r}")
 
+    raw_feedback = reader.mapping(root.get("feedback", {}), "feedback")
+    feedback = FeedbackConfig(
+        cooldown_half_life=timedelta(
+            days=reader.added_number(raw_feedback, "cooldown_days", "feedback", positive=True)
+        ),
+        cooldown_min_hours=reader.added_number(
+            raw_feedback, "cooldown_min_hours", "feedback", minimum=0
+        ),
+    )
+
     raw_intent = reader.mapping(defaults.get("intent"), "defaults.intent")
     intent = IntentConfig(
         default_target=reader.number(raw_intent, "default_target", "defaults.intent"),
@@ -722,6 +751,7 @@ def load(raw: object) -> SystemConfig:
         rooms=tuple(rooms),
         energy=energy,
         frost=frost,
+        feedback=feedback,
         notices=tuple(reader.notices),
     )
 

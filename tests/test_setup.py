@@ -155,3 +155,98 @@ async def test_the_away_switch_keeps_its_name_and_id(hass: HomeAssistant) -> Non
     state = hass.states.get(entity_id)
     assert state.name == "Multi-split away"
     assert state.attributes["multisplit_away"] is True
+
+
+# -- what it learns about a room -------------------------------------------
+
+
+def _cooldown_entity(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}:office:cooldown"
+    )
+    assert entity_id is not None
+    return entity_id
+
+
+async def _rest(hass: HomeAssistant, entry: MockConfigEntry, freezer, *, hours: float,
+                start: float, per_hour: float, unit: str = "off") -> float:
+    """Let the office sit with its unit in `unit`, losing `per_hour` degrees an hour."""
+    from homeassistant.components.climate import ClimateEntityFeature
+
+    steps = int(hours * 12)
+    temperature = start
+    for step in range(steps + 1):
+        temperature = start - per_hour * step / 12
+        hass.states.async_set(
+            "climate.office",
+            unit,
+            {"supported_features": ClimateEntityFeature.TARGET_TEMPERATURE, "temperature": 20},
+        )
+        hass.states.async_set("sensor.outdoor", "8.0", {"step": step})
+        hass.states.async_set("sensor.office", f"{temperature:.3f}")
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        freezer.tick(300)
+    return temperature
+
+
+async def test_a_room_has_a_cool_down_sensor_that_starts_unknown(hass: HomeAssistant) -> None:
+    entry = await _loaded_entry(hass)
+    state = hass.states.get(_cooldown_entity(hass, entry))
+    assert state.state == "unknown"
+    assert state.attributes["hours_observed"] == 0
+    assert state.attributes["hours_needed"] == 6
+    assert state.attributes["unit_of_measurement"] == "°C/h"
+
+
+async def test_the_cool_down_rate_is_learned_while_the_unit_is_off(
+    hass: HomeAssistant, freezer
+) -> None:
+    entry = await _loaded_entry(hass)
+    entity_id = _cooldown_entity(hass, entry)
+
+    # Too little to say anything yet.
+    await _rest(hass, entry, freezer, hours=2, start=20.0, per_hour=0.4)
+    assert hass.states.get(entity_id).state == "unknown"
+    assert hass.states.get(entity_id).attributes["resting_now"] is True
+
+    await _rest(hass, entry, freezer, hours=6, start=19.2, per_hour=0.4)
+    state = hass.states.get(entity_id)
+    assert float(state.state) == pytest.approx(0.4, abs=0.02)
+    assert state.attributes["hours_observed"] == pytest.approx(8, abs=0.3)
+    assert state.attributes["unit"] == "off"
+    # 0.4 an hour at roughly ten degrees above an outdoor 8.
+    assert state.attributes["per_degree_above_outdoor"] == pytest.approx(0.04, abs=0.01)
+    assert state.attributes["time_constant_hours"] == pytest.approx(25, abs=5)
+
+    # The cycle record says what the unit was really doing, which the plan
+    # alone cannot in shadow mode.
+    assert entry.runtime_data.telemetry.recent[-1]["rooms"]["office"]["unit"] == "off"
+
+
+async def test_time_with_the_unit_running_is_not_cool_down(
+    hass: HomeAssistant, freezer
+) -> None:
+    """Shadow mode is the default, so the unit is being driven by something
+    else. What counts is what it was seen doing, not what the plan wanted."""
+    entry = await _loaded_entry(hass)
+    await _rest(hass, entry, freezer, hours=8, start=20.0, per_hour=0.4, unit="heat")
+    state = hass.states.get(_cooldown_entity(hass, entry))
+    assert state.state == "unknown"
+    assert state.attributes["hours_observed"] == 0
+    assert state.attributes["resting_now"] is False
+
+
+async def test_what_was_learned_survives_a_reload(hass: HomeAssistant, freezer) -> None:
+    entry = await _loaded_entry(hass)
+    await _rest(hass, entry, freezer, hours=8, start=20.0, per_hour=0.4)
+    learned = entry.runtime_data.cooldown["office"].hours
+    assert learned > 7
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.cooldown["office"].hours == pytest.approx(learned, rel=0.01)
+    assert float(hass.states.get(_cooldown_entity(hass, entry)).state) == pytest.approx(
+        0.4, abs=0.02
+    )
