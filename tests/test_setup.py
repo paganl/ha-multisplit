@@ -318,6 +318,10 @@ async def test_the_room_report_reads_the_telemetry_file(hass: HomeAssistant, tmp
     assert office["time_constant_hours"] == pytest.approx(40, rel=0.03)
     assert office["resting_hours"] == pytest.approx(12, abs=0.2)
     assert any("could not be read" in note for note in report["notes"])
+    # What the card needs beyond the figures: what to call the room, and how
+    # much resting time a cool-down figure is waiting for.
+    assert office["name"] == "Office"
+    assert report["resting_hours_needed"] == 6
 
 
 async def test_the_room_report_takes_a_range_and_a_room(hass: HomeAssistant, tmp_path) -> None:

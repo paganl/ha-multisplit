@@ -518,9 +518,48 @@ on.
 
 For whoever runs the system rather than the people in the rooms: how well
 each room was kept, what that took, and how well it holds heat. There are
-two ways to see it — a sensor per room, and a report over the
-[telemetry](#telemetry) file that can be called as a service, put on a
-dashboard, or run from a terminal.
+three ways to see it — a dashboard card, a sensor per room, and a report
+over the [telemetry](#telemetry) file that can be called as a service or run
+from a terminal.
+
+### The room feedback card
+
+```yaml
+type: custom:multisplit-room-feedback-card
+```
+
+<img src="docs/images/room-feedback-card.png" alt="The room feedback card: three rooms ranked by how long each holds its heat, Office at 40 hours, Living room at 33 and Bedroom at 20, each with a bar and a line comparing it with the best. Bedroom is open, showing 84% in its band, 38% heating, warm-up and cool-down rates, time unserved and with a window open, and a note that it was read through the indoor unit's own sensor. A fourth room is still learning." width="460">
+
+Rooms ranked by how long each holds its heat — the time it takes to lose
+about two thirds of its lead over the outdoor temperature, which is the one
+figure that compares rooms fairly because the weather has been divided out
+of it. Under each room is how it compares with the best one: *loses heat 2×
+as fast as Office*. Tap a room for the rest — time in its comfort band, share
+of the time heating, warm-up and cool-down rates, heating past target, time
+unserved and time with a window open — along with how much resting time the
+figure stands on, which sensor it was read from, and anything that makes it
+less trustworthy.
+
+A room without enough resting time yet shows how far along it is instead of
+a number. The buttons at the top change the range; the card asks for the
+report when it opens and when you press refresh, not continuously.
+
+| Option | |
+| --- | --- |
+| `days` | the range the card opens on. 7 unless set; `null` for everything on file |
+| `rooms` | a list of room keys to show. Every room when left out |
+| `title` | the heading. *Room feedback* unless set |
+
+It is served by the integration, like the schedule card, so there is nothing
+to install and no resource to add: it is in the card picker as **Multi-split
+room feedback**. It reads the `multisplit.room_report` service and changes
+nothing.
+
+**Who can see it** is up to Home Assistant, not the card. It has no check of
+its own: put it on a dashboard that is admin-only, or on a view whose
+visibility is limited to the people who should see it, exactly as for any
+other card. The figures do show when rooms are in use, which is the only
+reason to restrict it.
 
 ### The cool-down rate sensor
 
@@ -620,11 +659,12 @@ degree unless told otherwise, where the service uses the deadband), and
 `--min-hours` for how much resting time a cool-down figure needs before it
 is printed.
 
-### The report on a dashboard
+### The report in a sensor of your own
 
-A service answers when it is asked, and a dashboard card cannot ask. So have
-Home Assistant ask on a timer and keep the answer in a sensor of your own —
-in `configuration.yaml`:
+The card above is the simple way to put the report on a dashboard. If you
+want the figures somewhere a card cannot reach — an automation, a
+notification, your own layout — have Home Assistant ask on a timer and keep
+the answer in a sensor, in `configuration.yaml`:
 
 ```yaml
 template:
