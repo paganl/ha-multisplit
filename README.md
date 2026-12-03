@@ -8,6 +8,12 @@ implies each room can have what it asks for, which on this hardware is simply
 untrue — and a room that cannot have what it asked for should be able to say
 *why*, not sit silently at the wrong temperature.
 
+> **Not tied to a make of heat pump.** It was built and measured on
+> Mitsubishi units, and that is the only make it has been run on so far, but
+> it speaks to nothing except Home Assistant's own climate entities. See
+> [Which heat pumps](#which-heat-pumps) for what a unit needs, and what to
+> expect on anything else.
+
 ## What it does
 
 - **Decides one mode per outdoor unit** by weighing every room's demand, with
@@ -44,6 +50,59 @@ untrue — and a room that cannot have what it asked for should be able to say
   and then stops.
 - **Explains itself.** Every decision carries the reason produced by the code
   that made it. `multisplit.explain` answers "why is this room standing by?".
+
+## Which heat pumps
+
+Any, in principle. The integration never talks to a heat pump: it reads and
+commands the `climate` entity that some other integration provides for each
+indoor unit, through Home Assistant's standard climate services. How that
+entity reaches the hardware — ESPHome on the unit's service port, a
+manufacturer's local API, a cloud account — is not its business.
+
+**What each indoor unit's climate entity has to offer:**
+
+| | |
+| --- | --- |
+| **`heat`, `cool` and `off`** | The three states it is ever put in. A unit that only offers `auto` or `heat_cool` cannot be driven: choosing the mode is the point. |
+| **A single target temperature** | A unit set to a low/high range is detected, reported once in the log and left alone. Switch it to a single setpoint. |
+| **A current temperature** | Or give the room a temperature sensor of its own, which is better anyway — see below. |
+
+**What it adapts to by itself:**
+
+- *The unit's step and range.* A setpoint is rounded to the step the entity
+  reports and held inside its minimum and maximum before it is sent, so a
+  unit that takes whole degrees is asked for 21 rather than 20.5, and one
+  that stops at 18 is not sent 16.
+- *How the unit takes a mode.* Mode and setpoint are sent in one call. If a
+  unit takes the setpoint from that call and ignores the mode, that is
+  noticed the first time and the mode is sent separately from then on. The
+  log says so once.
+
+**What has only been tried on Mitsubishi.** Everything. The reference
+installation is five Mitsubishi indoor units on two outdoor units, driven
+locally through ESPHome (the [`esphome/`](esphome/) directory holds that
+configuration, and is the only Mitsubishi-specific thing in this
+repository). On another make, expect to look at three things:
+
+1. **The shipped defaults were measured on that installation** — the
+   lockout temperatures, the cut-off offset, the rest periods. They will run
+   anywhere and are a reasonable start, but they are one system's numbers.
+   The telemetry file and `tools/fit_curves.py` exist to re-fit them from
+   your own.
+2. **A cloud-connected unit is slower and may be rate-limited.** The
+   controller re-asserts the state it wants on every cycle, because local
+   units quietly revert. If your integration polls a cloud API, raise the
+   write interval under **Configure → Advanced** so a command has time to
+   be reflected before it is compared.
+3. **Temperatures are assumed to be in °C.** The defaults and the comfort
+   band are Celsius figures.
+
+Start in **shadow mode**, which is the default: the plan is published and
+nothing is commanded, so `sensor.<group>_divergence` and `multisplit.explain`
+show what it *would* do to your units before it does anything. If you run it
+on another make — working or not —
+[an issue](https://github.com/paganl/ha-multisplit/issues) saying which, and
+through which integration, is the most useful thing you can send.
 
 ## Requirements
 
