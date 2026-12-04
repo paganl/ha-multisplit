@@ -540,6 +540,19 @@ unserved and time with a window open — along with how much resting time the
 figure stands on, which sensor it was read from, and anything that makes it
 less trustworthy.
 
+Three of the figures in a room's detail need a word of explanation:
+
+- **Past target** — of the time the unit was heating, the share when the
+  room was already above the temperature it was heating to. Heat it did not
+  need.
+- **Unserved** — hours the room wanted one mode while its outdoor unit was
+  in the other. Normally zero while every room wants heat.
+- **On record** — how many hours of telemetry the figures cover for that
+  room in the chosen range. Seven days is 168 hours when nothing is
+  missing; less means Home Assistant or the recorder was off for part of
+  it, or the telemetry does not go back that far. It is the same for every
+  room, more or less, because they are recorded together.
+
 A room without enough resting time yet shows how far along it is instead of
 a number. The buttons at the top change the range; the card asks for the
 report when it opens and when you press refresh, not continuously.
@@ -645,8 +658,8 @@ bedroom    168      84%      38%  +0.48°/h    0.60°/h        0.050       20 h 
 | **cool-down** | degrees per hour lost while the unit is off and the window shut |
 | **per ° above** | that rate for each degree the room was above outdoors — the figure to compare rooms with, because the weather is divided out |
 | **holds for** | the same thing the other way up: hours for the room to lose about two thirds of its lead over outdoors |
-| **past target** | share of its heating time spent above what was asked for |
-| **unserved** | time it wanted something its outdoor unit was not doing |
+| **past target** | share of its heating time spent with the room already above the temperature it was being heated to, by more than the tolerance. Some is by design — a unit is run a little past its target so it can then rest — so compare rooms rather than expecting zero |
+| **unserved** | time it wanted one mode while its outdoor unit was in the other, because another room on the same unit had the mode. Zero is normal in a heating season, when every room wants heat; it shows up in spring and autumn, when one room wants cooling while another wants heating |
 | **window** | time its window or door sensor read open |
 
 In that example the bedroom loses heat twice as fast as the office, which

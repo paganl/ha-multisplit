@@ -26,8 +26,9 @@ What it reports, per room:
   room takes to lose about two thirds of its lead over outdoors. This is the
   same arithmetic as the ``Cool-down rate`` sensor (``core/cooldown.py``),
   without the fading, since a report already has a start and an end.
-* **Past target** -- the share of heating time spent above the top of what
-  was asked for: heat the room did not need.
+* **Past target** -- the share of heating time spent with the room already
+  above the temperature it was being heated to: heat it did not need. Some
+  is by design, so compare rooms rather than expecting zero.
 * **Unserved** -- time the room wanted something its outdoor unit was not
   doing, because another room had the mode.
 * **Window** -- time its window or door sensor read open.

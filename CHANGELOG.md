@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.10 — 2026-12-04
+
+**Fixed**
+
+- **"Past target" was always zero.** It counted heating time with the room
+  above the *top* of its comfort band — where cooling would start — which a
+  room being heated all but never reaches. It now counts heating time with
+  the room already above the temperature it was being heated to, which is
+  what it was meant to say. Affects the card, the `multisplit.room_report`
+  service and `tools/room_report.py`. Expect it to be above zero now: a unit
+  is run a little past its target by design, so compare rooms rather than
+  expecting none.
+
+**Changed**
+
+- Each figure in a room's detail on the feedback card says what it means
+  when hovered over, and the README explains past target, unserved and on
+  record.
+
 ## 0.8.9 — 2026-12-04
 
 **Fixed**
