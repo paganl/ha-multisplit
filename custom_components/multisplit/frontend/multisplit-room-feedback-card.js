@@ -371,9 +371,16 @@ const STYLE = `<style>
   p.quiet { margin: 0; }
 </style>`;
 
-customElements.define("multisplit-room-feedback-card", MultisplitRoomFeedbackCard);
+/* This file can run twice on one page. Home Assistant pushes a newly added
+ * card URL to pages that are already open, and the URL carries the version,
+ * so a tab left open across an upgrade is handed the new file while the old
+ * one is still loaded. Defining an element twice throws; the open page keeps
+ * the card it has until it is refreshed. */
+if (!customElements.get("multisplit-room-feedback-card")) {
+  customElements.define("multisplit-room-feedback-card", MultisplitRoomFeedbackCard);
+}
 window.customCards = window.customCards || [];
-window.customCards.push({
+if (!window.customCards.some((card) => card.type === "multisplit-room-feedback-card")) window.customCards.push({
   type: "multisplit-room-feedback-card",
   name: "Multi-split room feedback",
   description: "Which rooms hold their heat, and how each was kept: comfort, effort and heat loss.",
