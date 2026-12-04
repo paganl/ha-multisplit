@@ -81,7 +81,9 @@ def test_the_rest_of_the_line_adds_up():
     assert office["heating_percent"] == pytest.approx(100 * 6 / 18, abs=0.5)
     assert office["warm_up_per_hour"] == pytest.approx(0.5, abs=0.02)
     assert office["unit_known_percent"] == 100.0
-    assert office["past_target_percent"] == 0.0
+    # Heated to 20, and still heating from 20.5 up to 21: the last five of
+    # the thirty-six ten-minute stretches.
+    assert office["past_target_percent"] == pytest.approx(100 * 5 / 36, abs=0.2)
     assert office["unserved_hours"] == 0
     assert office["window_hours"] == 0
     # Asked for 20-22: below it for most of the climb from 18, in it at the top
@@ -195,3 +197,25 @@ def test_fed_a_record_at_a_time_it_says_the_same(tmp_path):
     assert thin["resting_hours"] == pytest.approx(12, abs=0.1), "what stands behind it is still said"
     shown = _by_room(withhold_thin(report.summaries(), 6))["office"]
     assert shown["time_constant_hours"] == pytest.approx(40, rel=0.02)
+
+
+def test_past_target_is_measured_against_what_it_was_heating_to():
+    """Not against the top of the band, where cooling would start: a room
+    being heated all but never gets there, and the figure was always zero."""
+    records = [
+        _record(START + index * STEP, office=_room(21.0 + index / 10, "heat", intent=(20.0, 26.0)))
+        for index in range(13)
+    ]
+    office = _by_room(room_report.analyse(records, max_gap=GAP, tolerance=0.5))["office"]
+    assert office["heating_percent"] == 100.0
+    assert office["past_target_percent"] == 100.0
+    assert office["in_band_percent"] == 100.0, "and it was inside its band throughout"
+
+    # Within the tolerance of the target is not past it.
+    close = [
+        _record(START + index * STEP, office=_room(20.4, "heat", intent=(20.0, 26.0)))
+        for index in range(13)
+    ]
+    assert _by_room(room_report.analyse(close, max_gap=GAP, tolerance=0.5))["office"][
+        "past_target_percent"
+    ] == 0.0

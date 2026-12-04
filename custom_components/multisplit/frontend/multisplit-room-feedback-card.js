@@ -293,8 +293,8 @@ class MultisplitRoomFeedbackCard extends HTMLElement {
   }
 
   _detail(room) {
-    const cell = (label, value) =>
-      `<div class="cell"><span>${label}</span><strong>${value}</strong></div>`;
+    const cell = (label, value, means) =>
+      `<div class="cell" title="${escapeHtml(means)}"><span>${label}</span><strong>${value}</strong></div>`;
     const behind = [];
     if (has(room.resting_hours) && room.resting_hours > 0) {
       behind.push(`Cool-down from ${hours(room.resting_hours)} with the unit off.`);
@@ -308,14 +308,14 @@ class MultisplitRoomFeedbackCard extends HTMLElement {
       .join("");
     return `<div class="detail">
       <div class="grid">
-        ${cell("In its band", percent(room.in_band_percent))}
-        ${cell("Heating", percent(room.heating_percent))}
-        ${cell("Warm-up", rate(room.warm_up_per_hour, true))}
-        ${cell("Cool-down", rate(room.cool_down_per_hour, false))}
-        ${cell("Past target", percent(room.past_target_percent))}
-        ${cell("Unserved", hours(room.unserved_hours))}
-        ${cell("Window open", hours(room.window_hours))}
-        ${cell("On record", hours(room.hours))}
+        ${cell("In its band", percent(room.in_band_percent), "Share of the time the room was inside the comfort band it had been asked for.")}
+        ${cell("Heating", percent(room.heating_percent), "Share of the time its unit was heating.")}
+        ${cell("Warm-up", rate(room.warm_up_per_hour, true), "Degrees gained per hour while heating.")}
+        ${cell("Cool-down", rate(room.cool_down_per_hour, false), "Degrees lost per hour with the unit off and the window shut.")}
+        ${cell("Past target", percent(room.past_target_percent), "Of its heating time, the share when the room was already above the temperature it was heating to.")}
+        ${cell("Unserved", hours(room.unserved_hours), "Time it wanted one mode while its outdoor unit was in the other. Normally zero while every room wants heat.")}
+        ${cell("Window open", hours(room.window_hours), "Time its window or door sensor read open.")}
+        ${cell("On record", hours(room.hours), "Hours of telemetry these figures cover in this range.")}
       </div>
       ${behind.length ? `<p class="behind">${behind.join(" ")}</p>` : ""}
       ${notes}

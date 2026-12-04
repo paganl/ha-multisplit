@@ -17,8 +17,11 @@ What a summary holds:
   -- how fast the room loses heat while its unit is off and its window shut;
   see ``core.cooldown``, which does the arithmetic. ``resting_hours`` is how
   much time stands behind them.
-* ``past_target_percent`` -- the share of heating time spent above the top
-  of what was asked for: heat the room did not need.
+* ``past_target_percent`` -- the share of heating time spent with the room
+  already above the temperature it was being heated to, by more than the
+  tolerance: heat the room did not need. Some is by design -- a unit is run
+  a little past its target so that it can then rest -- so this is a figure
+  to compare between rooms, not one that should be zero.
 * ``unserved_hours`` -- time the room wanted something its outdoor unit was
   not doing, because another room had the mode.
 * ``window_hours`` -- time its window or door sensor read open.
@@ -128,7 +131,11 @@ class Room:
             if trusted and after is not None and not (following or {}).get("stale"):
                 self.warmed += after - measured
                 self.warming += span
-            if trusted and intent and intent[1] is not None and measured > intent[1] + tolerance:
+            # Past the temperature it was heating *to* -- the bottom of the
+            # band, which is the heating target. Not the top: that is where
+            # cooling would start, and a room being heated all but never
+            # gets there, so measured against it this was always zero.
+            if trusted and intent and intent[0] is not None and measured > intent[0] + tolerance:
                 self.past_target += span
         elif unit == COOL:
             self.cooling += span
