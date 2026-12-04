@@ -50,6 +50,57 @@ integration copes with its own failure modes. Criteria:
 
 ## After 1.0
 
+### Room feedback
+
+0.8.6 added a cool-down rate per room and a report over the telemetry. Both
+were built in a heating season, and it shows. What they still need, roughly
+in order:
+
+- **Both directions.** A heat pump cools too. The cool-down figure only
+  counts time when the room is warmer than outdoors, so in a cooling season
+  it learns nothing; the report shows the share of time heating, the warm-up
+  rate and heating past target, with no cooling equivalents. A resting room
+  drifts towards the outdoor temperature at a rate proportional to the gap
+  whichever side it is on, so one figure — the time constant — can serve all
+  year, with the plain rate reported per direction. The sensor's name stops
+  being true in summer and should change with it.
+- **Night and day apart.** The sun is the largest thing the figure cannot
+  see: in winter it makes a room look better insulated than it is, and in
+  summer it is the main thing working against the room and the thing an
+  admin most wants to know about. `sun.sun` is enough to split the figure,
+  with no new configuration, and the night one is the reliable one.
+- **Which way a room faces.** Per room, not per house: an optional "main
+  window faces" on the room form. With the sun's position it says when a
+  room is likely sunlit, rather than merely that it is daytime.
+- **Blinds and shutters.** A window with a roller blind or external sun
+  blind does not gain what its facing says it should, and the difference is
+  the point of having one. Two cases: a blind Home Assistant knows about (a
+  `cover` entity, whose position can be recorded and used), and one it does
+  not (a manual blind, which can only be declared as existing — the figure
+  then has to be read as "with whatever the blind was doing"). A blind also
+  changes heat loss at night, so it matters in both seasons. The report
+  should eventually be able to say what a blind is worth: the same room, the
+  same sun, blind open against blind closed.
+- **Weather beyond the outdoor temperature.** Wind raises heat loss; cloud
+  decides whether a sunlit window is actually in sun. An optional weather
+  entity, recorded in telemetry. Location needs no question: Home Assistant
+  already has it.
+- **Energy.** Nothing yet knows what a degree cost. An optional power or
+  energy sensor per unit, recorded each cycle, gives energy per degree-hour
+  — the fair comparison between rooms — and the cost of overshoot and of an
+  open window. Not every make exposes one, so it stays optional.
+- **A written review.** The report's figures handed to whichever model the
+  admin has set up under Home Assistant's AI Task, local or cloud, to turn
+  into findings in plain language. Three rules: the model interprets figures
+  the integration computed and never does the arithmetic or reads the raw
+  file; it is given derived facts ("south-facing, mostly clear") rather than
+  coordinates; and what it writes is advice for the admin, never an input to
+  what the controller does.
+
+Each of these belongs in the arithmetic and the telemetry first, and in any
+model's prompt second: a figure that has been corrected for the sun can be
+checked, and a paragraph that claims to have allowed for it cannot.
+
 ### Multi-language support
 
 Dutch first, with English kept. Four layers, in this order:
