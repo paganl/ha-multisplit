@@ -80,7 +80,7 @@ It is honest about where it stands:
   are that home's measured numbers. They are a sound start elsewhere and
   will want tuning; the telemetry and a fitting tool exist for that.
 - It has only been run on Mitsubishi units. Other makes should work and have
-  not been tried. If you try one, [say how it went](https://github.com/paganl/ha-multisplit/issues) —
+  not been tried. If you try one, [say how it went](https://github.com/paganl/ha-multisplit/issues/new?template=other-make.yml) —
   that is the most useful thing you can send.
 - Cooling has been built and tested, and has not yet run a summer.
 - It needs Home Assistant 2026.10 or later.
@@ -237,7 +237,7 @@ Start in **shadow mode**, which is the default: the plan is published and
 nothing is commanded, so `sensor.<group>_divergence` and `multisplit.explain`
 show what it *would* do to your units before it does anything. If you run it
 on another make — working or not —
-[an issue](https://github.com/paganl/ha-multisplit/issues) saying which, and
+[a report](https://github.com/paganl/ha-multisplit/issues/new?template=other-make.yml) saying which, and
 through which integration, is the most useful thing you can send.
 
 ## Requirements

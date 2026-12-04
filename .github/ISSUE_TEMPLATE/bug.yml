@@ -25,7 +25,7 @@ body:
     id: explain
     attributes:
       label: Output of multisplit.explain
-      description: Developer tools → Actions → Multi-split climate control: Explain, run while the problem is happening if you can.
+      description: "Developer tools → Actions → Multi-split climate control: Explain, run while the problem is happening if you can."
       render: yaml
   - type: textarea
     id: logs
