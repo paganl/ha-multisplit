@@ -1,20 +1,152 @@
 # Multi-split climate control
 
-A Home Assistant integration for a multi-split heat pump: several indoor units
-sharing one outdoor unit, which can heat or cool but not both at once.
+**Room-by-room comfort for a multi-split heat pump in Home Assistant — one
+outdoor unit, several rooms, and a controller that knows they have to share.**
 
-That shared constraint is the whole problem. A standard thermostat per room
-implies each room can have what it asks for, which on this hardware is simply
-untrue — and a room that cannot have what it asked for should be able to say
-*why*, not sit silently at the wrong temperature.
+[![Latest release](https://img.shields.io/github/v/release/paganl/ha-multisplit)](https://github.com/paganl/ha-multisplit/releases)
+[![Tests](https://github.com/paganl/ha-multisplit/actions/workflows/tests.yml/badge.svg)](https://github.com/paganl/ha-multisplit/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/github/license/paganl/ha-multisplit)](LICENSE)
 
-> **Not tied to a make of heat pump.** It was built and measured on
-> Mitsubishi units, and that is the only make it has been run on so far, but
-> it speaks to nothing except Home Assistant's own climate entities. See
-> [Which heat pumps](#which-heat-pumps) for what a unit needs, and what to
-> expect on anything else.
+[![Open this repository in your Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=paganl&repository=ha-multisplit&category=integration)
 
-## What it does
+A multi-split has several indoor units on one outdoor unit, and the outdoor
+unit can heat or cool but not both at once. A thermostat per room pretends
+each room can have what it asks for. On this hardware that is not true, and
+the result is the familiar one: rooms that overshoot, rooms that sit at the
+wrong temperature, and nothing that says why.
+
+This integration makes the decision once, for the whole outdoor unit, and
+tells every room what it got and the reason.
+
+- **Local.** It talks only to Home Assistant's own climate entities. No
+  cloud, no account, nothing to install beside it.
+- **Safe to try.** It starts in *shadow mode*: it works out what it would do
+  and shows you, and commands nothing until you say so.
+- **Not tied to a make.** Built and measured on Mitsubishi units, the only
+  make it has run on so far. See [Which heat pumps](#which-heat-pumps).
+
+## What you get
+
+### One decision per outdoor unit, and the reason for it
+
+<img src="docs/images/room-thermostat.png" alt="A room's thermostat dial showing Heating, 21.5° target and 20° measured, with the home and away presets, and beneath it the decision in words: heating up, 20.0° now and aiming for 21.5°, running in home mode" width="420">
+
+Every room's demand is weighed and the outdoor unit gets one mode. A room
+that has waited gains a growing claim, so it wins eventually without anyone
+intervening. Each indoor unit is rested before it overshoots, which is what a
+multi-split does when one room is nearly satisfied and another is working
+hard. And every room says, in words, what it is doing and why: *heating up,
+20.0° now and aiming for 21.5°*, or *standing by — wants cool, the group is
+heating*.
+
+### A week each room's owner can set
+
+<img src="docs/images/schedule-card.png" alt="The schedule card for the living room: a line per day, Monday to Sunday, with marks at 18°, 20°, 21.5° and 22°, coloured from slate for setbacks to amber for comfort" width="420">
+
+A dashboard card with one line per day. Drop a mark where the temperature
+should change; drag it to move it. It works on a phone. Each room can belong
+to the person whose room it is, guardrails keep every setting inside what
+the room and the compressor allow, and an away mode covers the house or a
+single room. More in [Schedules and away](#schedules-and-away).
+
+### Feedback on the rooms themselves
+
+<img src="docs/images/room-feedback-card.png" alt="The room feedback card: three rooms ranked by how long each holds its heat, Office at 40 hours, Living room at 33 and Bedroom at 20, each with a bar and a line comparing it with the best. Bedroom is open, showing its figures. A fourth room is still learning." width="420">
+
+Which rooms hold their heat and which do not. The integration measures how
+fast each room cools while its unit is off, divides out the weather, and
+ranks them: *loses heat 2× as fast as Office*. No power meter needed. Tap a
+room for how comfortable it was kept and how hard its unit worked to do it.
+It is the quickest way to find the draught, the window that is always open,
+or the room that costs twice what its neighbour does. More in
+[Room feedback](#room-feedback). *The rooms in the picture are invented.*
+
+### And the rest
+
+Frost protection that overrides everything, weather lockouts that say why,
+a comfort band instead of a single setpoint, banking of solar surplus as
+heat, and readings it will not trust when they go stale. The full list is
+under [Everything it does](#everything-it-does).
+
+## Is it for you?
+
+It fits if you have a multi-split heat pump whose indoor units already
+appear in Home Assistant as climate entities, and you want the rooms
+coordinated instead of competing.
+
+It is honest about where it stands:
+
+- It has run one real home since 31 October 2026, and the shipped defaults
+  are that home's measured numbers. They are a sound start elsewhere and
+  will want tuning; the telemetry and a fitting tool exist for that.
+- It has only been run on Mitsubishi units. Other makes should work and have
+  not been tried. If you try one, [say how it went](https://github.com/paganl/ha-multisplit/issues) —
+  that is the most useful thing you can send.
+- Cooling has been built and tested, and has not yet run a summer.
+- It needs Home Assistant 2026.10 or later.
+
+## Get started
+
+1. **Install it.** Use the button at the top of this page, or search
+   Settings → Marketplace for *Multi-split climate control*. Restart Home
+   Assistant.
+2. **Add it.** Settings → Devices & services → Add integration. It asks for
+   an outdoor temperature sensor, your outdoor units and your rooms.
+   Everything else has a default.
+3. **Watch it in shadow mode.** It shows what it would do without touching
+   a unit. When that matches what you want, switch it to live.
+
+Then add the two cards to a dashboard:
+
+```yaml
+type: custom:multisplit-schedule-card
+```
+
+```yaml
+type: custom:multisplit-room-feedback-card
+```
+
+Full steps, HACS and manual installation are under [Installation](#installation).
+
+## Where it is going
+
+**Towards 1.0.** 1.0 means the behaviour and the configuration are settled
+and the integration copes with its own failure modes: a missing entity
+raises a repair instead of being skipped, a nonsense reading is rejected, a
+run in progress survives a restart, and two weeks of telemetry turn up
+nothing new.
+
+**Then, deeper feedback about the building.** The room feedback today is a
+heating-season figure. Next:
+
+- cooling as well as heating, so it works all year
+- night and day apart, so the sun stops flattering a room
+- which way a room faces, and whether it has blinds
+- energy, where a unit reports it: what a degree actually cost
+- a written review of the figures in plain language, from whichever AI
+  model you have set up in Home Assistant, local or cloud
+
+**And** translations, so it reads in your language.
+
+The detail, with the reason for each item, is in [ROADMAP.md](ROADMAP.md).
+What has changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## Contents
+
+- [Everything it does](#everything-it-does)
+- [Which heat pumps](#which-heat-pumps)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Schedules and away](#schedules-and-away)
+- [Solar surplus](#solar-surplus)
+- [Room feedback](#room-feedback)
+- [Telemetry](#telemetry)
+- [Entities](#entities) and [Services](#services)
+- [How it is put together](#how-it-is-put-together)
+- [Dashboard](#dashboard)
+
+## Everything it does
 
 - **Decides one mode per outdoor unit** by weighing every room's demand, with
   resistance to changing its mind and a growing claim for rooms that have gone
