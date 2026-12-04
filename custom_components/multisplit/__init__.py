@@ -67,8 +67,7 @@ from .const import (
     SERVICE_SET_AWAY,
     SERVICE_SET_ROOM_TARGET,
     SERVICE_SET_SCHEDULE,
-    CARD_FILE,
-    CARD_URL,
+    CARDS,
     MANUFACTURER,
     group_device_id,
     room_device_id,
@@ -226,7 +225,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MultisplitConfigEntry) -
 
 
 async def _async_register_card(hass: HomeAssistant) -> None:
-    """Serve the schedule card and load it on every dashboard, once per run.
+    """Serve the cards and load them on every dashboard, once per run.
 
     Shipping the card inside the integration is what lets HACS install it:
     HACS treats a repository as one category, so a separate Lovelace card
@@ -243,11 +242,12 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         )
     )["version"]
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(Path(__file__).parent / CARD_FILE), True)]
+        [StaticPathConfig(url, str(Path(__file__).parent / file), True) for url, file in CARDS]
     )
-    # The version busts the browser cache on upgrade; the file itself is
-    # served with long-lived cache headers.
-    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    # The version busts the browser cache on upgrade; the files themselves
+    # are served with long-lived cache headers.
+    for url, _file in CARDS:
+        add_extra_js_url(hass, f"{url}?v={version}")
     hass.data[f"{DOMAIN}_card"] = True
 
 
@@ -537,8 +537,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
             unreadable = await hass.async_add_executor_job(read_into, report, files)
 
             min_hours = config.feedback.cooldown_min_hours
+            names = {spec.key: spec.name for spec in config.rooms}
             summaries = report.summaries()
-            merged["rooms"].extend(withhold_thin(summaries, min_hours))
+            merged["rooms"].extend(
+                {**summary, "name": names.get(summary["room"], summary["room"])}
+                for summary in withhold_thin(summaries, min_hours)
+            )
+            merged["resting_hours_needed"] = min_hours
             merged["notes"].extend(report_notes(summaries, min_hours))
             merged["records"] += report.records
             merged["files"].extend(path.name for path in files)

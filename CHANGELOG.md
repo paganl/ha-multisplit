@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.8 — 2026-12-03
+
+**Added**
+
+- **A room feedback card**, `custom:multisplit-room-feedback-card`, in the
+  card picker as *Multi-split room feedback*. Rooms are ranked by how long
+  each holds its heat, with a line under each comparing it with the best —
+  "loses heat 2× as fast as Office". Tap a room for the rest: time in its
+  comfort band, share of the time heating, warm-up and cool-down rates,
+  heating past target, time unserved and time with a window open, along
+  with how much resting time the figure stands on and anything that makes
+  it less trustworthy.
+  - A room without enough resting time yet shows how far along it is rather
+    than a number.
+  - 7 days, 30 days or everything on file; it asks for the report when it
+    opens and on refresh, not continuously.
+  - It is served by the integration like the schedule card, so there is
+    nothing to install. It reads `multisplit.room_report` and changes
+    nothing.
+  - It has no access check of its own. Who sees it is whoever Home
+    Assistant shows the dashboard or view to.
+- `multisplit.room_report` now gives each room's display name, and
+  `resting_hours_needed`: how much resting time a cool-down figure waits
+  for.
+
 ## 0.8.7 — 2026-12-03
 
 **Added**

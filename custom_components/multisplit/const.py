@@ -32,6 +32,16 @@ SERVICE_ROOM_REPORT = "room_report"
 CARD_URL = "/multisplit_static/multisplit-schedule-card.js"
 CARD_FILE = "frontend/multisplit-schedule-card.js"
 
+#: Every card the integration serves, as (url, file). The schedule card's
+#: names above are kept for anything that already refers to them.
+CARDS = (
+    (CARD_URL, CARD_FILE),
+    (
+        "/multisplit_static/multisplit-room-feedback-card.js",
+        "frontend/multisplit-room-feedback-card.js",
+    ),
+)
+
 ATTR_ROOM = "room"
 ATTR_UNTIL = "until"
 
