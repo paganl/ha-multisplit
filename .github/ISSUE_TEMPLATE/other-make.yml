@@ -1,0 +1,85 @@
+name: I tried it on another make of heat pump
+description: Working or not, a report from a make other than Mitsubishi is the most useful thing you can send.
+title: "[Make report] "
+labels: ["make-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The integration has only been run on Mitsubishi units, so every report from another make says something new, whether it worked or not.
+
+        Please leave out anything that identifies your home: real names, addresses, or entity ids that carry them.
+  - type: input
+    id: make
+    attributes:
+      label: Make and model
+      description: The outdoor unit, and the indoor units if you know them.
+      placeholder: "Daikin 3MXM52 with three FTXM indoor units"
+    validations:
+      required: true
+  - type: input
+    id: reaches
+    attributes:
+      label: How the units reach Home Assistant
+      description: The integration or add-on that provides their climate entities, and whether it is local or cloud.
+      placeholder: "Daikin Onecta (cloud)"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: This integration's version and Home Assistant's.
+      placeholder: "0.8.10 on Home Assistant 2026.12.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How far did you get?
+      options:
+        - Shadow mode only — it planned, and commanded nothing
+        - Live — it is commanding the units
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did it go?
+      options:
+        - It works
+        - It mostly works
+        - It does not work
+    validations:
+      required: true
+  - type: checkboxes
+    id: saw
+    attributes:
+      label: Did you see any of these?
+      description: Tick what applies. They are the places another make is most likely to differ.
+      options:
+        - label: A unit's divergence sensor stays above zero
+        - label: "The log says a unit \"took its setpoint but not its mode\""
+        - label: The same command is written again and again
+        - label: A unit only accepts whole degrees
+        - label: A unit has no separate heat and cool modes
+        - label: Commands are slow to show up, or are rate-limited
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, what you saw, and anything you changed to make it work.
+    validations:
+      required: true
+  - type: textarea
+    id: explain
+    attributes:
+      label: Output of multisplit.explain
+      description: Developer tools → Actions → Multi-split climate control: Explain. Paste the response. It shows what the integration believes about each room and why.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Anything from Settings → System → Logs that mentions multisplit.
+      render: text

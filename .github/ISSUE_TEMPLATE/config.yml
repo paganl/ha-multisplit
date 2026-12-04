@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How the room feedback card works
+    url: https://github.com/paganl/ha-multisplit/wiki/Room-feedback-card
+    about: What each figure means, and what to check when one looks wrong.

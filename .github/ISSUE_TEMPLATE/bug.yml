@@ -1,0 +1,35 @@
+name: Something is wrong
+description: A room that heated or stopped without a good reason, an error, or anything else that looks like a fault.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out anything that identifies your home: real names, addresses, or entity ids that carry them.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: This integration's version and Home Assistant's.
+      placeholder: "0.8.10 on Home Assistant 2026.12.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: explain
+    attributes:
+      label: Output of multisplit.explain
+      description: Developer tools → Actions → Multi-split climate control: Explain, run while the problem is happening if you can.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Anything from Settings → System → Logs that mentions multisplit.
+      render: text
