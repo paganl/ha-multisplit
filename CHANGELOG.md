@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.9 — 2026-12-04
+
+**Fixed**
+
+- **"The name multisplit-schedule-card has already been used" in the log
+  after an upgrade.** A browser tab left open across an upgrade is handed
+  the new version of each card while the old one is still loaded, and
+  defining a card twice is an error. It did no harm — the page kept the
+  card it had — but it was logged every time such a page loaded a
+  dashboard. Both cards now check before defining themselves. A refresh
+  of the page still picks up the new card, as before.
+
 ## 0.8.8 — 2026-12-03
 
 **Added**

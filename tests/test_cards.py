@@ -33,6 +33,10 @@ def test_each_card_is_a_file_that_defines_its_element(url, file):
     source = path.read_text(encoding="utf-8")
     element = path.stem
     assert f'customElements.define("{element}"' in source
+    # Loaded twice on one page -- a tab left open across an upgrade is pushed
+    # the new versioned URL -- it must not define its element a second time.
+    assert f'if (!customElements.get("{element}"))' in source
+    assert f'card.type === "{element}"' in source, "nor list itself twice in the picker"
     assert re.search(rf'type:\s*"{re.escape(element)}"', source), (
         "the card picker entry must name the same element"
     )

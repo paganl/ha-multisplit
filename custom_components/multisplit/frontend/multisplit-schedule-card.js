@@ -987,9 +987,16 @@ const STYLE = `<style>
   }
 </style>`;
 
-customElements.define("multisplit-schedule-card", MultisplitScheduleCard);
+/* This file can run twice on one page. Home Assistant pushes a newly added
+ * card URL to pages that are already open, and the URL carries the version,
+ * so a tab left open across an upgrade is handed the new file while the old
+ * one is still loaded. Defining an element twice throws; the open page keeps
+ * the card it has until it is refreshed. */
+if (!customElements.get("multisplit-schedule-card")) {
+  customElements.define("multisplit-schedule-card", MultisplitScheduleCard);
+}
 window.customCards = window.customCards || [];
-window.customCards.push({
+if (!window.customCards.some((card) => card.type === "multisplit-schedule-card")) window.customCards.push({
   type: "multisplit-schedule-card",
   name: "Multi-split schedule",
   description: "Each room's week as day lines: drop a mark to set a temperature from that time.",
