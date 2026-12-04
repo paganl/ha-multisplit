@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 import voluptuous as vol
@@ -62,6 +63,7 @@ from .const import (
     SERVICE_IMPORT_CONFIG,
     SERVICE_RESUME_SCHEDULE,
     SERVICE_RELOAD,
+    SERVICE_ROOM_REPORT,
     SERVICE_SET_AWAY,
     SERVICE_SET_ROOM_TARGET,
     SERVICE_SET_SCHEDULE,
@@ -75,6 +77,8 @@ from .coordinator import MultisplitConfigEntry, MultisplitCoordinator
 from .core.config import ConfigError, SystemConfig
 from .core.schedule import DAYS, Mark, parse_time
 from .core.naming import describe_missing
+from .core.report import Report, notes as report_notes, withhold_thin
+from .telemetry import read_into
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,6 +138,14 @@ SET_SCHEDULE_SCHEMA = vol.Schema(
     }
 )
 EXPLAIN_SCHEMA = vol.Schema({vol.Optional(ATTR_ROOM): cv.string})
+ROOM_REPORT_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_ROOM): cv.string,
+        vol.Exclusive("days", "start"): vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False)),
+        vol.Exclusive("since", "start"): cv.datetime,
+        vol.Optional(ATTR_UNTIL): cv.datetime,
+    }
+)
 
 #: Set up from the UI only; there is nothing to read from configuration.yaml.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -481,6 +493,70 @@ def _async_register_services(hass: HomeAssistant) -> None:
             merged["last_actions"].extend(report.get("last_actions", []))
         return merged
 
+    async def room_report(call: ServiceCall) -> ServiceResponse:
+        """What the telemetry says about each room, over a range.
+
+        The figures are those of tools/room_report.py, from the same code.
+        The file is read in the background, a line at a time.
+        """
+        room = call.data.get(ATTR_ROOM)
+        coordinators = [_resolve(hass, room)] if room else _coordinators(hass)
+
+        def local(value):
+            # A picker sends wall-clock time with no zone; read it as local.
+            if value is not None and value.tzinfo is None:
+                return value.replace(tzinfo=dt_util.get_default_time_zone())
+            return value
+
+        since = local(call.data.get("since"))
+        until = local(call.data.get(ATTR_UNTIL))
+        if "days" in call.data:
+            since = dt_util.utcnow() - timedelta(days=call.data["days"])
+        if since is not None and until is not None and until <= since:
+            raise ServiceValidationError("'until' has to be later than the start of the range")
+
+        merged: dict = {"rooms": [], "notes": [], "records": 0, "files": []}
+        for coordinator in coordinators:
+            config = coordinator.config
+            # A room is in its band if the controller would not act on the
+            # difference: the same deadband it decides with.
+            tolerance = {
+                spec.key: config.group(spec.group).policy.deadband for spec in config.rooms
+            }
+            report = Report(
+                # A record holds until the next one, and the next one is at
+                # most a heartbeat away -- two, allowing for one being late.
+                # Beyond that the recorder was not running.
+                max_gap=max(2 * config.telemetry.heartbeat, 2 * config.operation.tick),
+                tolerance=tolerance,
+                since=since,
+                until=until,
+                only_room=room,
+            )
+            files = coordinator.telemetry.files()
+            unreadable = await hass.async_add_executor_job(read_into, report, files)
+
+            min_hours = config.feedback.cooldown_min_hours
+            summaries = report.summaries()
+            merged["rooms"].extend(withhold_thin(summaries, min_hours))
+            merged["notes"].extend(report_notes(summaries, min_hours))
+            merged["records"] += report.records
+            merged["files"].extend(path.name for path in files)
+            merged["from"] = report.first.isoformat() if report.first else None
+            merged["to"] = report.last.isoformat() if report.last else None
+            if unreadable:
+                merged["notes"].append(f"{unreadable} line(s) could not be read and were skipped.")
+            if not config.telemetry.enabled:
+                merged["notes"].append(
+                    "Telemetry is switched off, so nothing new is being recorded. "
+                    "Turn it on under Configure → Advanced → Telemetry."
+                )
+            if not files:
+                merged["notes"].append("There is no telemetry file yet.")
+            elif not report.records:
+                merged["notes"].append("No records fall in that range.")
+        return merged
+
     async def set_room_target(call: ServiceCall) -> None:
         room = call.data[ATTR_ROOM]
         until = call.data.get(ATTR_UNTIL)
@@ -548,6 +624,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
         SERVICE_EXPLAIN,
         explain,
         schema=EXPLAIN_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ROOM_REPORT,
+        room_report,
+        schema=ROOM_REPORT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

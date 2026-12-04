@@ -171,3 +171,27 @@ def test_an_empty_file_is_an_error(tmp_path, capsys):
     path.write_text("", encoding="utf-8")
     assert room_report.main([str(path)]) == 1
     assert "No rooms" in capsys.readouterr().err
+
+
+def test_fed_a_record_at_a_time_it_says_the_same(tmp_path):
+    """The service reads the file through without holding it; the tool
+    sorts it first. Same records, same answer."""
+    from core.report import Report, withhold_thin
+
+    records = _day()
+    report = Report(max_gap=GAP, tolerance={"office": 0.5, "bedroom": 0.5})
+    for record in records:
+        report.feed(record)
+    assert report.summaries() == room_report.analyse(records, max_gap=GAP, tolerance=0.5)
+    assert report.records == len(records)
+    assert (report.first, report.last) == (START, START + timedelta(hours=18))
+
+    # A record out of order is passed over rather than counted backwards.
+    report.feed(records[0])
+    assert report.records == len(records)
+
+    thin = _by_room(withhold_thin(report.summaries(), 24))["office"]
+    assert thin["cool_down_per_hour"] is None and thin["time_constant_hours"] is None
+    assert thin["resting_hours"] == pytest.approx(12, abs=0.1), "what stands behind it is still said"
+    shown = _by_room(withhold_thin(report.summaries(), 6))["office"]
+    assert shown["time_constant_hours"] == pytest.approx(40, rel=0.02)

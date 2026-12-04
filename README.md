@@ -518,8 +518,9 @@ on.
 
 For whoever runs the system rather than the people in the rooms: how well
 each room was kept, what that took, and how well it holds heat. There are
-two ways to see it — a sensor per room in Home Assistant, and a report over
-the [telemetry](#telemetry) file.
+two ways to see it — a sensor per room, and a report over the
+[telemetry](#telemetry) file that can be called as a service, put on a
+dashboard, or run from a terminal.
 
 ### The cool-down rate sensor
 
@@ -564,6 +565,27 @@ cycle — so to chart it, wrap it in a template sensor of your own.
 
 ### The room report
 
+One line per room, from the telemetry file. In Home Assistant it is the
+`multisplit.room_report` service — Developer tools → Actions, pick **Room
+report**, and run it:
+
+```yaml
+action: multisplit.room_report
+data:
+  days: 7          # or since: / until:, or nothing for everything on file
+  # room: office   # optional; every room when left out
+```
+
+It answers with the figures below for each room under `rooms`, plus `notes`
+saying what was left out and why, the range covered (`from`, `to`) and how
+many records that was. It reads the file in the background and changes
+nothing. A room counts as inside its band when it is within the controller's
+own deadband of it, and a cool-down figure is left empty until the room has
+the resting hours set under Configure → Advanced → Feedback.
+
+From a terminal, with a copy of the repository and the file, the same report
+prints as a table:
+
 ```bash
 python3 tools/room_report.py multisplit-telemetry.jsonl
 python3 tools/room_report.py multisplit-telemetry.jsonl --since 2026-12-01 --room office
@@ -591,10 +613,64 @@ bedroom    168      84%      38%  +0.48°/h    0.60°/h        0.050       20 h 
 In that example the bedroom loses heat twice as fast as the office, which
 is why it needs its unit on nearly twice as much to do slightly worse.
 
-Useful options: `--since` and `--until` for a date range, `--room` for one
-room, `--json` for the figures as data, and `--min-hours` for how much
-resting time a cool-down figure needs before it is printed. The report
-reads the file and writes nothing.
+Useful options for the terminal version: `--since` and `--until` for a date
+range, `--room` for one room, `--json` for the figures as data,
+`--tolerance` for how far outside its band still counts as in it (half a
+degree unless told otherwise, where the service uses the deadband), and
+`--min-hours` for how much resting time a cool-down figure needs before it
+is printed.
+
+### The report on a dashboard
+
+A service answers when it is asked, and a dashboard card cannot ask. So have
+Home Assistant ask on a timer and keep the answer in a sensor of your own —
+in `configuration.yaml`:
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        hours: "/6"
+      - trigger: event
+        event_type: multisplit_room_report_refresh
+    actions:
+      - action: multisplit.room_report
+        data:
+          days: 7
+        response_variable: report
+    sensor:
+      - name: Multi-split room report
+        unique_id: multisplit_room_report
+        state: "{{ report.records }}"
+        attributes:
+          rooms: "{{ report.rooms }}"
+          notes: "{{ report.notes }}"
+          covers_from: "{{ report.from }}"
+          covers_to: "{{ report.to }}"
+```
+
+and then a Markdown card that lays the rooms out as a table:
+
+```yaml
+type: markdown
+title: Rooms, last 7 days
+content: |
+  {% set rooms = state_attr('sensor.multi_split_room_report', 'rooms') or [] %}
+  | Room | In band | Heating | Warm-up | Cool-down | Holds for | Unserved | Window |
+  |:--|--:|--:|--:|--:|--:|--:|--:|
+  {% for r in rooms -%}
+  | {{ r.room }} | {{ r.in_band_percent }}% | {{ r.heating_percent }}% | {{ r.warm_up_per_hour }} °/h | {{ r.cool_down_per_hour }} °/h | {{ r.time_constant_hours }} h | {{ r.unserved_hours }} h | {{ r.window_hours }} h |
+  {% endfor %}
+
+  {% for note in state_attr('sensor.multi_split_room_report', 'notes') or [] %}
+  - {{ note }}
+  {% endfor %}
+```
+
+The sensor fills in at the next six-hourly tick. To fill it at once, fire the
+`multisplit_room_report_refresh` event from Developer tools → Events; a
+button card that fires the same event makes a refresh button. A figure with
+too little behind it shows as `None`.
 
 ### What neither can see
 
@@ -751,6 +827,7 @@ happening.
 
 | Service | What it does |
 | --- | --- |
+| `multisplit.room_report` | what the telemetry says about each room over a range — time in band, share heating, warm-up, cool-down, time unserved. Returns a response; `room`, `days` or `since`, `until`, all optional. See [Room feedback](#room-feedback) |
 | `multisplit.explain` | everything the system believes right now, and why — including the solar surplus state. Returns a response; `room` narrows it to one room |
 | `multisplit.set_schedule` | replace days of a room's weekly schedule (owner or admin): `room`, `days`, and `marks` as a list of `at` and `temperature` |
 | `multisplit.set_room_target` | override a room's target: `room`, `temperature`, and optionally `until` |

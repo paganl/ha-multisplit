@@ -25,6 +25,7 @@ SERVICE_SET_SCHEDULE = "set_schedule"
 SERVICE_SET_AWAY = "set_away"
 SERVICE_EXPORT_CONFIG = "export_config"
 SERVICE_IMPORT_CONFIG = "import_config"
+SERVICE_ROOM_REPORT = "room_report"
 
 #: Where the schedule card is served from. The integration serves it itself,
 #: so it needs no separate install and no dashboard resource.
